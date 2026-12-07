@@ -1,6 +1,6 @@
 {
   "name": "rehab-plan-eval",
-  "version": "3.24.1",
+  "version": "3.28.1",
   "private": true,
   "description": "정신재활시설 재활계획서·재활평가서 작성 도구 (PDF 글자 뽑기용 의존성)",
   "scripts": {
