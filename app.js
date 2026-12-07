@@ -4616,7 +4616,7 @@ function claudeBatchTidy(steps,evText){const seen=new Map();
    p=p.replace(/아래 각 목표의 goalId를 반드시 그대로 사용하여 goals 배열 \d+개를 반환하시오\. 배열 순서는 상관없으나 goalId는 중복·누락이 없어야 한다\./,`goals 배열은 step${g} goals와 같은 개수·같은 순서로 반환하고 goalId는 step${g}의 값을 그대로 쓴다.`)}
   if(s.kind==='goals')p=p.replace(/^- 〔의견〕\n- 〔종합〕$/m,'- 이 답의 재활평가 단계에서 쓴 opinion·overall을 이어받음');
   p=p.replace(/〔([^〕\n]{1,30})〕/g,'(앞 단계에서 쓴 $1)');
-  if(i>0)p=p.split('\n').filter(l=>!/^평가기간: /.test(l.trim())).join('\n');
+  if(i>0)p=p.split('\n').filter(l=>!/^평가기간: /.test(l.trim())&&!/^\[대상 회원: /.test(l.trim())).join('\n');
   // v3.23.5: 단계마다 흩어져 있던 JSON 틀은 본문에서 빼서 맨 아래 [이번 답의 전체 형식]에 한 번에 보여 준다.
   let schema='';{const mm=/JSON(?:만)?: (?=\{)/.exec(p);if(mm){const st=mm.index+mm[0].length;let d=0,k=st;for(;k<p.length;k++){if(p[k]==='{')d++;else if(p[k]==='}'){d--;if(!d)break}}if(!d){schema=p.slice(st,k+1);p=p.slice(0,mm.index)+`답 형식: 맨 아래 [이번 답의 전체 형식]의 "step${i+1}"`+p.slice(k+1)}}}
   return {...s,body:p,tail,schema}});
