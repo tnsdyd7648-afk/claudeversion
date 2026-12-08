@@ -1,5 +1,6 @@
-// v3.28.1 — 계획서·평가서 전문성(관찰→개입 기법→기능 변화), 평가서 척도·사전/사후 점수,
-// 타 회원 혼입 방지(대상 회원 명시), 개인정보 마스킹 보강(이름 나열·숫자 가명·이니셜), 안전 경고 유지 (가상 자료·가짜 답만 사용)
+// v3.28.2 — 계획서·평가서 전문성(관찰→개입 기법→기능 변화), 평가서 척도·사전/사후 점수,
+// 타 회원 혼입 방지(대상 회원 명시), 개인정보 마스킹 보강(이름 나열·숫자 가명·이니셜), 안전 경고 유지,
+// 범용 서류작업 지침(독자·목적, 작성 전 사실 추출·교차 점검, 추측 금지 [확인 필요]) (가상 자료·가짜 답만 사용)
 const {boot,ok,done,sleep}=require('./h.js');const {stored57,member57}=require('./fix57.js');const {makeAI,stepOf}=require('./fakeai.js');
 const fs=require('fs'),path=require('path'),{JSDOM}=require('jsdom');
 const DIR=process.argv[2]||path.resolve(__dirname,'..');
@@ -84,8 +85,24 @@ const DIR=process.argv[2]||path.resolve(__dirname,'..');
   const c0=t.logs.length;t.ev('confirmPiiForExport()');
   ok(t.logs.slice(c0).some(l=>l[0]==='confirm'&&/개인식별정보/.test(l[1])),'평문 내보내기 전 개인정보 확인');}
 
- console.log('[8] 버전 표기');
+ console.log('[8] 범용 서류작업 지침 — 독자·목적, 작성 전 사실 추출·교차 점검, 추측 금지([확인 필요])');
+ {const t=boot(DIR,{stored:stored57(),ai:makeAI()});await t.ev("runLocalAI('plan-eval')");
+  const all=t.prompts.map(b=>String(b.system||'')+'\n'+String(b.prompt||'')).join('\n');
+  ok(/외부 평가 위원과 사례관리 슈퍼바이저가 검토하는 공식 재활계획서·재활평가서/.test(all),'독자·목적으로 프롬프트에 명시');
+  ok(/작성 전 사실 추출·교차 점검/.test(all)&&/날짜가 어긋나거나/.test(all)&&/비어서 확인해야 할 곳을 reviewNotes에 먼저 적는다/.test(all),'작성 전 사실 추출·교차 점검 지시');
+  ok(/추측해 채우지 않고 그 자리에 \[확인 필요\]/.test(all),'추측 금지 + [확인 필요] 표시');
+  ok(t.ev('AI_SYSTEM.length')<=4000,'서버 시스템 한도(4000자) 안',t.ev('AI_SYSTEM.length'));
+  ok(!/본문 칸에는 ‘확인 필요’/.test(t.ev('AI_SYSTEM')),'본문 확인 표시를 막던 옛 문구는 없앰');
+  ok(!t.logs.some(l=>l[0]==='alert'&&/\[확인 필요\] 표시/.test(l[1])),'표시가 없으면 검토 의견에 넣지 않음');}
+ {const t=boot(DIR,{stored:stored57()});
+  const r=t.ev("(()=>{const n=[];const c=noteCheckMarks({goals:[{long:'생활리듬을 유지한다.',plan:'- [확인 필요] 보호자 상담 일정을 정한다.',target:'산책 주 2회 이상 참여'}]},{goals:[{activity:['[확인 필요] 프로그램 참여 횟수를 확인한다.']}],overall:'- 참여가 이어짐.'},n);return {c,n}})()");
+  ok(r.c===2,'본문에 남은 [확인 필요] 자리를 셈',r.c);
+  ok(r.n.length===1&&/\[확인 필요\] 표시 2곳/.test(r.n[0])&&/목표 1/.test(r.n[0])&&/보호자 상담 일정/.test(r.n[0]),'검토 의견에 자리·문맥을 모아 표시',r.n);
+  const none=t.ev("(()=>{const n=[];const c=noteCheckMarks({goals:[{plan:'- 주 1회 점검표를 함께 확인한다.'}]},{goals:[{result:['산책 주 2회 참여하여 성과목표 달성함.']}],overall:'- 참여가 이어짐.'},n);return {c,n}})()");
+  ok(none.c===0&&none.n.length===0,'표시가 없으면 검토 의견을 붙이지 않음');}
+
+ console.log('[9] 버전 표기');
  {const VER=JSON.parse(fs.readFileSync(path.join(DIR,'package.json'),'utf8')).version;
-  ok(VER==='3.28.1'&&fs.readFileSync(path.join(DIR,'app.js'),'utf8').includes(`APP_RELEASE='${VER}-`),'APP_RELEASE와 package.json 일치',VER);}
+  ok(VER==='3.28.2'&&fs.readFileSync(path.join(DIR,'app.js'),'utf8').includes(`APP_RELEASE='${VER}-`),'APP_RELEASE와 package.json 일치',VER);}
  done();
 })().catch(e=>{console.error(e);process.exitCode=1});
