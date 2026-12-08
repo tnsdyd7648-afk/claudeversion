@@ -55,6 +55,12 @@ const PII_NAME_RES=[
 // v3.24.1: 성과 이름 사이에 칸을 둔 경우(‘김 철수 회원’, ‘어머니 김 영희 씨’) — 회원·씨·님 같은 뚜렷한 호칭 앞에서만
 const PII_SPACED_RE=new RegExp(`(^|[^가-힣])([${PII_SURNAME20}])\\s([가-힣]{2})(?=\\s?(?:회원|씨|님)(?:은|는|이|가|을|를|과|와|의|께서|에게|도)?(?![가-힣]))`,'g');
 const PII_SPACED_STOP=/^(?:선생|사장|대리|과장|부장|차장|팀장|실장|원장|기사|여사|박사|교수|주임|반장|친구|사람|편성|정회|준회|신규|기존|모든|여러|다른|같은|어떤|해당|담당|우리)$/;
+// v3.28.1: 호칭 없는 이름 나열(‘박유성, 김민수’), 숫자·기호 가명(‘최00 회원’, ‘최○○ 회원’), 이니셜(‘K회원’)이 AI 요청문으로 새는 것을 막는다.
+const PII_LIST_SEQ_RE=new RegExp(`(?:${PII_NAME_ANY})(?:\\s*[,，、]\\s*(?:${PII_NAME_ANY}))+`,'g');
+const PII_LIST_ONE_RE=new RegExp(`(^|[\\n•\\-]|(?:참석자|참여자|명단|대상자|이름|회원)\\s*[:：]\\s*)(${PII_NAME_ANY})(?=\\s*[,，、])`,'gm');
+const PII_NUMPSEUDO_RE=new RegExp(`(^|[^가-힣])(${PII_SURNAME2}|[${PII_SURNAME1}])[0○〇Oo*]{1,3}(?=\\s?(?:회원|씨|님|어머니|아버지|보호자|환자|내담자))`,'g');
+const PII_LIST_STOP=/[체망형적화율]$/; // 목록으로 볼 때 흔한 보통명사 끝(구어체·지지망·서술형 같은 낱말을 이름으로 보지 않게)
+const PII_INITIAL_RE=/(^|[^A-Za-z가-힣])([A-Z])(?=\s?(?:회원|씨|님|환자|내담자))/g;
 // v3.24.1: 지번 주소(‘강남구 역삼동 123-45’)와 생년월일
 const PII_JIBUN=/((?:[가-힣]{1,10}(?:시|군|구)\s+)(?!(?:[가-힣]*(?:활동|운동|행동|이동|자동|노동|감동|충동|변동|연동|출동|작동|가동|소동|발동|진동|난동|공동|협동|아동))(?:\s|\d))[가-힣]{1,10}(?:동|리|읍|면|가))\s*\d{1,5}(?:-\d{1,5})?(?:\s*번지)?(?!\s*(?:회|번|명|개|시간|분|일|주|달|차|층|세|%|원))/g;
 const PII_BIRTH=/(?:생년월일|생일|출생일?)\s*[:：]?\s*\d{2,4}\s*[.\-/년]\s*\d{1,2}\s*[.\-/월]\s*\d{1,2}\s*일?|\d{4}\s*년\s*\d{1,2}\s*월\s*\d{1,2}\s*일\s*생(?![가-힣])/g;
@@ -73,9 +79,24 @@ function maskPII(text,label=''){let t=String(text??'');if(!t)return t;
  t=t.replace(PII_BANK,(all,head)=>head+'[계좌번호]').replace(PII_JIBUN,(all,head)=>head+' [번지]').replace(PII_BIRTH,'[생년월일]');
  t=t.replace(PII_SPACED_RE,(all,pre,a,b)=>okName2(a+b)&&!PII_SPACED_STOP.test(b)?pre+piiPseudo(a+b):all);
  for(const re of PII_NAME_RES)t=t.replace(re,(all,pre,name)=>okName2(name)?pre+piiPseudo(name):all);
+ t=t.replace(PII_NUMPSEUDO_RE,(all,pre,name)=>pre+piiPseudo(name)).replace(PII_INITIAL_RE,(all,pre,ch)=>pre+piiPseudo(ch));
+ t=t.replace(PII_LIST_SEQ_RE,(seq,off,whole)=>{const before=whole.slice(Math.max(0,off-14),off),after=whole.slice(off+seq.length,off+seq.length+14);
+  // v3.28.1: 줄 머리·목록 기호·‘참석자:’ 같은 명단 자리이거나 뒤에 ‘두 회원·등·N명’이 올 때만 이름 나열로 본다(‘구어체, 서술형’ 같은 낱말을 가리지 않게).
+  const listCtx=/(?:^|[\n•\-]\s*|(?:참석자|참여자|명단|대상자|이름|회원)\s*[:：]?\s*)$/.test(before);
+  const tailCtx=/^\s*(?:등|외|두|세|네|여러|\d+\s*명|회원|씨|님)/.test(after);
+  if(!listCtx&&!tailCtx)return seq;
+  return seq.replace(new RegExp(PII_NAME_ANY,'g'),n=>okName2(n)&&!PII_LIST_STOP.test(n)?piiPseudo(n):n)});
+ t=t.replace(PII_LIST_ONE_RE,(all,pre,name)=>okName2(name)&&!PII_LIST_STOP.test(name)?pre+piiPseudo(name):all);
  return t}
 // v3.24.0: 가린 뒤에도 남은 ‘이름처럼 보이는 말’(흔한 성+두 글자+조사, 호칭 없이)을 찾아 보내기 전에 보여 준다.
 const PII_LEFT_RE=new RegExp(`(?:^|[^가-힣])([${PII_SURNAME20}][가-힣]{2})(?=(?:가|는|이가|이는|씨|님|에게|한테|께서|와|과|랑|하고)(?![가-힣]))`,'g');
-function piiLeftovers(text){const out=new Map();for(const mt of String(text||'').matchAll(PII_LEFT_RE)){const n=mt[1];if(!okName2(n)||/가명/.test(n))continue;out.set(n,(out.get(n)||0)+1)}return [...out.keys()].slice(0,15)}
+// v3.28.1: 호칭 없이 쉼표로 이어 쓴 이름과 이니셜도 가린 뒤 남았는지 확인한다.
+const PII_LEFT_SEQ_RE=new RegExp(`(?:${PII_NAME_ANY})(?:\\s*[,，、]\\s*(?:${PII_NAME_ANY}))+`,'g');
+const PII_LEFT_INITIAL_RE=/(?:^|[^A-Za-z])([A-Z])(?=\s?(?:회원|씨|님))/g;
+function piiLeftovers(text){const out=new Map();const take=n=>{if(!okName2(n)||/가명/.test(n))return;out.set(n,(out.get(n)||0)+1)};
+ for(const mt of String(text||'').matchAll(PII_LEFT_RE))take(mt[1]);
+ for(const mt of String(text||'').matchAll(PII_LEFT_SEQ_RE)){for(const n of (mt[0].match(new RegExp(PII_NAME_ANY,'g'))||[]))take(n)}
+ for(const mt of String(text||'').matchAll(PII_LEFT_INITIAL_RE))take(mt[1]+'회원');
+ return [...out.keys()].slice(0,15)}
 window.PiiCore={setContext(m,g){__member=m||null;__global=String(g||'')},reset(){piiNameMap.clear()},mask:maskPII,unmask:unmaskPII,leftovers:piiLeftovers,map:()=>new Map(piiNameMap)};
 })();
