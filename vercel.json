@@ -13,6 +13,12 @@
       "includeFiles": "node_modules/pdf-parse/lib/pdf.js/v1.10.100/build/*.js"
     }
   },
+  "rewrites": [
+    {
+      "source": "/office",
+      "destination": "/office.html"
+    }
+  ],
   "headers": [
     {
       "source": "/manifest.webmanifest",
@@ -71,6 +77,15 @@
       ]
     },
     {
+      "source": "/office.html",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, must-revalidate"
+        }
+      ]
+    },
+    {
       "source": "/forms.html",
       "headers": [
         {
@@ -80,7 +95,7 @@
       ]
     },
     {
-      "source": "/(log-first|log-steps|pii-core)\\.(js|css)",
+      "source": "/(log-first|log-steps|pii-core|office)\\.(js|css)",
       "headers": [
         {
           "key": "Cache-Control",
