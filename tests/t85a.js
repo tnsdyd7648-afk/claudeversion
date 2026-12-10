@@ -35,9 +35,11 @@ function boot(opts={}){
  const html=read('office.html').replace(/<script src="[^"]*" defer><\/script>/g,'');
  const dom=new JSDOM(html,{url:'https://claude-rehab-plan.vercel.app/office',runScripts:'outside-only',pretendToBeVisual:true});
  const w=dom.window;
- const log={status:[],auth:[],gen:[],downloads:[],clip:{write:0,text:0,html:0},events:[]};
+ const log={status:[],auth:[],gen:[],downloads:[],clip:{write:0,text:0,html:0},events:[],blobs:[]};
  w.URL.createObjectURL=()=>'blob:office';
  w.URL.revokeObjectURL=()=>{};
+ const RealBlob=w.Blob;
+ w.Blob=function(parts,opts){log.blobs.push({text:String((parts&&parts[0])||''),type:String((opts&&opts.type)||'')});return new RealBlob(parts,opts)};
  w.HTMLAnchorElement.prototype.click=function(){log.downloads.push({name:this.download||'',href:this.href})};
  w.ClipboardItem=function(obj){this.items=obj};
  w.confirm=()=>o.confirm!==false;
@@ -326,6 +328,134 @@ const NOTE='12월 10일 오전 상담. 김민수 회원이 "요즘 잠을 못 �
   const req=R.buildRequest('log','상담일지 초안 써 줘','메모입니다.',[]);
   ok(req.prompt.length<=600000&&req.system.length<=4000,'요청문·지침 길이 한도 안');
   ok(/상담일지/.test(req.system),'문서 종류별 지침');
+ }
+
+ /* ---------- 6-1. 오피스 꾸미기(이름·캐릭터 직접 수정) ---------- */
+ console.log('[오피스 꾸미기]');
+ {
+  const t=boot();await t.ready();
+  const R=t.api();
+  ok(typeof R.defaultCustom==='function'&&typeof R.importCustom==='function'&&typeof R.exportCustom==='function','꾸미기 기능이 실려 있음');
+  ok(typeof R.CUSTOM_KEY==='string'&&R.CUSTOM_KEY!=='rehab_office_v1','꾸미기 설정은 문서 저장소와 분리');
+  ok(t.$('.of-hero-links [data-tab="custom"]')!==null,'머리글에 꾸미기 버튼');
+  ok(t.$('.of-tabs [data-tab="custom"]')!==null,'탭에 꾸미기 버튼');
+
+  t.click('[data-tab="custom"]');await sleep(30);
+  ok(t.$('#ofCustom')!==null&&t.$('#ofCustom').hidden===false,'꾸미기 화면이 열림');
+  ok(t.$('#ofOffice').hidden===true,'꾸미기 화면에서는 오피스 화면을 감춤');
+  ok(t.$$('#ofCustom [data-row^="team:"]').length===12,'팀 12개 편집 칸',t.$$('#ofCustom [data-row^="team:"]').length);
+  ok(t.$$('#ofCustom [data-row^="staff:"]').length===32,'직원 32명 편집 칸',t.$$('#ofCustom [data-row^="staff:"]').length);
+  ok(t.$('[data-cust="office:title"]')&&t.$('[data-cust="office:org"]')&&t.$('[data-cust="office:subtitle"]'),'오피스 이름·기관명·부제 입력칸');
+
+  // 오피스 이름·기관명
+  t.type('[data-cust="office:title"]','화정 새희망 오피스');await sleep(20);
+  ok(/화정 새희망 오피스/.test(t.$('#ofOfficeTitle').textContent),'머리글 제목이 바로 바뀜',t.$('#ofOfficeTitle').textContent);
+  ok(/화정 새희망 오피스/.test(t.doc.title),'브라우저 탭 제목도 바뀜',t.doc.title);
+  t.type('[data-cust="office:org"]','새희망둥지');await sleep(20);
+  ok(t.$('#ofOfficeOrg').hidden===false&&/새희망둥지/.test(t.$('#ofOfficeOrg').textContent),'기관명 배지가 보임');
+  t.type('[data-cust="office:subtitle"]','우리 기관 문서 오피스');await sleep(20);
+  ok(/우리 기관 문서 오피스/.test(t.$('#ofOfficeSub').textContent),'부제가 바뀜');
+
+  // 바꿈 이름이 문서 머리말에도 들어간다
+  t.type('#ofMember','회원 001');
+  t.type('#ofNote',NOTE);
+  t.click('#ofQuick [data-type="memo"]');
+  await until(()=>R.state.docs.length===1);
+  const md=R.docMarkdown(R.state.docs[0]);
+  ok(/화정 새희망 오피스/.test(md),'문서 머리말에 바꿈 오피스 이름',md.split('\n')[3]);
+  ok(/새희망둥지/.test(md),'문서 머리말에 기관명');
+
+  // 팀 이름·아이콘·하는 일
+  t.click('[data-tab="custom"]');await sleep(20);
+  t.type('[data-cust="team:strategy2:name"]','계획서 작성방');await sleep(20);
+  ok(/계획서 작성방/.test(t.$('#ofTeams').textContent),'팀 이름이 카드에 반영');
+  t.type('[data-cust="team:strategy2:icon"]','🧩');await sleep(20);
+  ok(/🧩/.test(t.$('#ofTeamCount').parentElement.textContent+t.$('#ofTeams').textContent),'팀 아이콘이 반영');
+  t.type('[data-cust="team:strategy2:task"]','승인된 목표로 계획서를 씁니다');await sleep(20);
+  ok(/승인된 목표로 계획서를 씁니다/.test(t.$('#ofTeams').textContent),'팀 하는 일이 반영');
+
+  // 직원 이름·직책·캐릭터·색
+  t.type('[data-cust="staff:strategy2:0:name"]','김서지');await sleep(20);
+  ok(/김서지/.test(t.$('#ofTeams').textContent),'직원 이름이 팀 카드에 반영');
+  t.type('[data-cust="staff:strategy2:0:role"]','계획서 총괄');await sleep(20);
+  const chipOf=()=>t.$$('#ofTeams .of-person').find(x=>/김서지/.test(x.textContent));
+  ok(chipOf()&&/계획서 총괄/.test(chipOf().getAttribute('title')||''),'직책이 말풍선에 반영');
+  const row=t.$('#ofCustStaff-strategy2-0');
+  ok(!!row,'직원 행을 아이디로 찾을 수 있음');
+  t.click(row.querySelector('[data-act="emoji-pick"]'));await sleep(10);
+  ok(row.querySelectorAll('.of-emoji-pop button').length>=20,'캐릭터 프리셋 목록이 열림',row.querySelectorAll('.of-emoji-pop button').length);
+  t.click(row.querySelector('[data-act="emoji-set"][data-value="🦄"]'));await sleep(20);
+  ok(/🦄/.test(row.textContent),'고른 캐릭터가 그 행에 보임');
+  ok(/🦄/.test(t.$('#ofTeams').textContent),'캐릭터가 팀 카드에도 보임');
+  t.click(row.querySelector('[data-act="color-set"][data-value="#e6f4ee"]'));await sleep(20);
+  ok(R.state.custom.staff.strategy2[0].color==='#e6f4ee','아바타 배경색이 저장됨',R.state.custom.staff.strategy2[0].color);
+  ok(!!chipOf().style.background,'아바타 칩에 배경색이 칠해짐',chipOf().getAttribute('style'));
+
+  // 이 브라우저에 저장 → 새로 열어도 유지
+  const saved=t.w.localStorage.getItem(R.CUSTOM_KEY);
+  ok(!!saved&&/화정 새희망 오피스/.test(saved)&&/김서지/.test(saved),'꾸미기 설정이 이 브라우저에 저장됨');
+  const t2=boot({store:{[R.CUSTOM_KEY]:saved}});await t2.ready();
+  ok(/화정 새희망 오피스/.test(t2.$('#ofOfficeTitle').textContent),'새로 열어도 오피스 이름 남음');
+  ok(/계획서 작성방/.test(t2.$('#ofTeams').textContent),'새로 열어도 팀 이름 남음');
+  ok(/김서지/.test(t2.$('#ofTeams').textContent)&&/🦄/.test(t2.$('#ofTeams').textContent),'새로 열어도 직원 이름·캐릭터 남음');
+  ok(/새희망둥지/.test(t2.doc.title),'새로 열어도 기관명이 탭 제목에 남음',t2.doc.title);
+
+  // 설정 JSON 내보내기
+  t.click('[data-tab="custom"]');await sleep(20);
+  t.click('[data-act="custom-export"]');await sleep(20);
+  const jsonDown=t.log.downloads.filter(d=>/\.json$/.test(d.name)).pop();
+  ok(!!jsonDown,'설정 JSON 내보내기 내려받기',t.log.downloads.map(d=>d.name));
+  const blob=t.log.blobs.filter(b=>/json/.test(b.type)).pop();
+  let exported=null;
+  try{exported=JSON.parse(blob&&blob.text)}catch{}
+  ok(!!exported&&exported.office.title==='화정 새희망 오피스'&&exported.staff.strategy2[0].name==='김서지','내보낸 JSON에 바꾼 값이 들어감');
+
+  // 설정 JSON 가져오기
+  const res=R.importCustom(JSON.stringify({v:1,office:{title:'가져온 오피스',org:'가져온 기관'},
+   teams:{strategy2:{name:'가져온 팀',icon:'🎯'}},staff:{strategy2:[{name:'가져온 팀장',role:'책임',emoji:'🐯',color:'#fdeef4'}]},
+   quick:{log:'가져온 일지'},guide:'가져온 안내 문구'}));
+  ok(res&&res.ok===true,'설정 JSON 가져오기');
+  ok(/가져온 오피스/.test(t.$('#ofOfficeTitle').textContent),'가져오면 오피스 이름 반영');
+  ok(/가져온 팀/.test(t.$('#ofTeams').textContent)&&/가져온 팀장/.test(t.$('#ofTeams').textContent),'가져오면 팀·직원 이름 반영');
+  ok(/🐯/.test(t.$('#ofTeams').textContent),'가져오면 캐릭터 반영');
+  ok(/가져온 일지/.test(t.$('#ofQuick').textContent),'가져오면 빠른 버튼 문구 반영');
+  const bad=R.importCustom('{ 이건 JSON 이 아님');
+  ok(bad&&bad.ok===false,'깨진 JSON은 받지 않음');
+  ok(/가져온 오피스/.test(t.$('#ofOfficeTitle').textContent),'실패해도 기존 설정 그대로');
+
+  // 빠른 지시 버튼 문구·안내 문구
+  t.type('[data-cust="quick:log"]','일지 써줘');await sleep(20);
+  ok(/일지 써줘/.test(t.$('#ofQuick').textContent),'빠른 버튼 문구가 바뀜');
+  t.type('[data-cust="guide"]','새 안내 문구입니다');await sleep(20);
+  t.type('#ofCommand','오늘 뭐 할까');
+  t.click('[data-act="run"]');await sleep(30);
+  ok(/새 안내 문구입니다/.test(t.$('#ofFeed').textContent),'내가 쓴 안내 문구가 지시창에 보임',t.$('#ofFeed').textContent.slice(-80));
+
+  // 오피스 화면에서 직원을 눌러 바로 수정
+  t.click('[data-tab="office"]');await sleep(20);
+  const chip=t.$('#ofTeams [data-act="edit-staff"][data-team="qa"][data-index="1"]');
+  ok(!!chip,'팀 카드의 직원 이름을 누를 수 있음');
+  t.click(chip);await sleep(30);
+  ok(t.$('#ofCustom').hidden===false,'직원을 누르면 꾸미기 화면으로 이동');
+  ok(t.$('#ofCustStaff-qa-1').classList.contains('focus'),'그 직원 칸이 강조됨');
+  ok(R.state.selectedTeam!=='qa','직원을 눌러도 팀에 일이 가지 않음',R.state.selectedTeam);
+
+  // 기본값으로 초기화
+  t.click('[data-act="custom-reset"]');await sleep(30);
+  ok(/석이의 내맘대로 오피스/.test(t.$('#ofOfficeTitle').textContent),'초기화하면 오피스 이름이 처음으로');
+  ok(t.$('#ofOfficeOrg').hidden===true,'초기화하면 기관명 배지 사라짐');
+  ok(/상담메모팀/.test(t.$('#ofTeams').textContent)&&/박소담/.test(t.$('#ofTeams').textContent),'초기화하면 팀·직원 이름도 처음으로');
+  ok(/🐰/.test(t.$('#ofTeams').textContent),'초기화하면 기본 캐릭터로');
+  ok(t.w.localStorage.getItem(R.CUSTOM_KEY)===null,'초기화하면 저장한 설정도 지움');
+  ok(/무단 재판매 금지/.test(t.$('.of-credit').textContent),'꾸며도 원작자 크레딧은 그대로');
+  ok(!t.errors.length,'스크립트 오류 없음',t.errors);
+ }
+ {
+  const t=boot({confirm:false});await t.ready();
+  t.click('[data-tab="custom"]');await sleep(20);
+  t.type('[data-cust="office:title"]','잠깐 바꾼 이름');await sleep(20);
+  t.click('[data-act="custom-reset"]');await sleep(30);
+  ok(/잠깐 바꾼 이름/.test(t.$('#ofOfficeTitle').textContent),'초기화를 취소하면 그대로 둠');
  }
 
  /* ---------- 7. 기존 화면 보존 ---------- */

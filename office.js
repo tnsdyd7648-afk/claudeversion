@@ -44,19 +44,20 @@ const DEPTS=[
  {id:'secretary',name:'비서실',short:'secretary.hq',icon:'📋',task:'전체 한줄보고·최종 브리핑',doc:null,why:''}
 ];
 const DEPT=Object.fromEntries(DEPTS.map(d=>[d.id,d]));
+/* 스태프 한 줄 = [이름, 직책, 캐릭터(이모지), 아바타 배경색]. 뒤의 두 칸은 「⚙️ 오피스 꾸미기」에서 바꿀 수 있습니다. */
 const STAFF={
- research:[['박소담','상담메모 팀장'],['오태윤','메모 정리'],['하은채','행동 관찰 기록']],
- brand:[['오은솔','복약관찰 팀장'],['신재원','복용약 정리'],['임다혜','부작용 관찰']],
- strategy1:[['정하윤','상담일지 팀장'],['정유진','일지 초안'],['배시현','전문가 의견 문장']],
- qa:[['윤규아','기록 검수 팀장'],['강태오','근거 확인'],['문세라','문체 검수']],
- strategy2:[['서지안','재활계획서 팀장'],['조민서','목표 설정'],['백가온','개입 계획']],
- reels:[['송리원','평가서 팀장'],['권지호','변화 기록'],['유세아','평가 문장']],
- carousel:[['이가림','프로그램 기획 팀장'],['남주하','활동지 제작'],['표하늘','일상생활 훈련']],
- partner:[['정파랑','연계 팀장'],['구예성','보호자 소통']],
- finance:[['오재민','행정 팀장'],['심우진','통계·서류']],
- review:[['강성아','SNS 팀장'],['마지훈','뉴스 수집'],['여름','게시물 아이디어']],
- ops:[['안도현','자기계발 팀장'],['천유나','중국어 대화 준비']],
- secretary:[['이다정','비서실장'],['홍보람','브리핑 정리']]
+ research:[['박소담','상담메모 팀장','🐰','#e8f1f5'],['오태윤','메모 정리','🐻','#fdf9ee'],['하은채','행동 관찰 기록','🐱','#efedfa']],
+ brand:[['오은솔','복약관찰 팀장','🦊','#fdece8'],['신재원','복용약 정리','🐼','#f1f3f5'],['임다혜','부작용 관찰','🐨','#e6f4ee']],
+ strategy1:[['정하윤','상담일지 팀장','🦉','#e8f1f5'],['정유진','일지 초안','🐤','#fdf9ee'],['배시현','전문가 의견 문장','🐹','#f1f3f5']],
+ qa:[['윤규아','기록 검수 팀장','🦁','#efedfa'],['강태오','근거 확인','🐯','#e8f1f5'],['문세라','문체 검수','🐸','#e6f4ee']],
+ strategy2:[['서지안','재활계획서 팀장','🐧','#fdece8'],['조민서','목표 설정','🐮','#e8f1f5'],['백가온','개입 계획','🐷','#fdeef4']],
+ reels:[['송리원','평가서 팀장','🦄','#efedfa'],['권지호','변화 기록','🐢','#e6f4ee'],['유세아','평가 문장','🐳','#e8f1f5']],
+ carousel:[['이가림','프로그램 기획 팀장','🐙','#fdf9ee'],['남주하','활동지 제작','🦋','#fdeef4'],['표하늘','일상생활 훈련','🌻','#eef7e3']],
+ partner:[['정파랑','연계 팀장','🐶','#e8f1f5'],['구예성','보호자 소통','🐷','#fdece8']],
+ finance:[['오재민','행정 팀장','🐔','#f1f3f5'],['심우진','통계·서류','🦝','#f1f3f5']],
+ review:[['강성아','SNS 팀장','🐦','#eef7e3'],['마지훈','뉴스 수집','🐧','#e8f1f5'],['여름','게시물 아이디어','🌸','#fdeef4']],
+ ops:[['안도현','자기계발 팀장','🐵','#fdf9ee'],['천유나','중국어 대화 준비','🐼','#efedfa']],
+ secretary:[['이다정','비서실장','🎀','#fdeef4'],['홍보람','브리핑 정리','🐿️','#e6f4ee']]
 };
 
 /* ---------------- 2. 문서 종류 ---------------- */
@@ -78,6 +79,83 @@ const DOC_TYPES={
 };
 const TYPE_IDS=Object.keys(DOC_TYPES);
 
+/* ---------------- 2-1. 꾸미기(오피스 이름·팀·직원 캐릭터) 기본값 ----------------
+   사용자가 화면에서 바꾼 값은 이 브라우저(localStorage)에만 저장하고,
+   기본값은 지우지 않고 그대로 남겨 「기본값으로 초기화」가 언제나 되돌아갈 수 있게 합니다. */
+const CUSTOM_KEY='rehab_office_custom_v1';
+const OFFICE_DEFAULT={
+ title:'석이의 내맘대로 오피스',
+ tag:'naemam_office.exe',
+ subtitle:'상담메모 → 상담일지 → 결재 → 계획서·평가서·편지 · 실제 AI가 쓰고, 대표님이 결정합니다',
+ org:''
+};
+const GUIDE_DEFAULT='이렇게 지시해 주세요 — 「상담일지 초안 써 줘」 · 「재활계획서」 · 「재활평가서」 · 「주치의편지」 · 「프로그램 활동지」 · 「기록 검수」 · 「현황 보고」. 상담메모를 넣고 지시하면 바로 문서로 만듭니다.';
+const DEPT_BASE=DEPTS.map(d=>({id:d.id,name:d.name,short:d.short,icon:d.icon,task:d.task}));
+const STAFF_BASE={};
+Object.keys(STAFF).forEach(id=>{STAFF_BASE[id]=STAFF[id].map(r=>({name:r[0],role:r[1],emoji:r[2]||'',color:r[3]||''}))});
+const AVATAR_COLORS=[['하늘','#e8f1f5'],['민트','#e6f4ee'],['크림','#fdf9ee'],['살구','#fdece8'],['라벤더','#efedfa'],['회색','#f1f3f5'],['연두','#eef7e3'],['분홍','#fdeef4']];
+const EMOJI_PRESETS=['🙂','😀','🐰','🐻','🐱','🐶','🦊','🐼','🐨','🦁','🐯','🐹','🦉','🐧','🐤','🐸','🐵','🦄','🐮','🐷','🐔','🐙','🦋','🐢','🐳','🐿️','🌸','🌻','🌱','🍀','⭐','✨','🎀','💼','📚','🧩','🎨','🎵','☕','🧸','🚀','💡'];
+function isHex(v){return /^#[0-9a-fA-F]{6}$/.test(clean(v))}
+function clip(v,n){return clean(v).slice(0,n)}
+function emojiClip(v){return Array.from(clean(v)).slice(0,3).join('')}
+function defaultCustom(){
+ const c={v:1,office:{title:OFFICE_DEFAULT.title,tag:OFFICE_DEFAULT.tag,subtitle:OFFICE_DEFAULT.subtitle,org:OFFICE_DEFAULT.org},teams:{},staff:{},quick:{},guide:GUIDE_DEFAULT};
+ DEPT_BASE.forEach(d=>{c.teams[d.id]={icon:d.icon,name:d.name,short:d.short,task:d.task}});
+ Object.keys(STAFF_BASE).forEach(id=>{c.staff[id]=STAFF_BASE[id].map(s=>({name:s.name,role:s.role,emoji:s.emoji,color:s.color}))});
+ TYPE_IDS.forEach(t=>{c.quick[t]=DOC_TYPES[t].name});
+ return c;
+}
+function normCustom(raw){
+ const base=defaultCustom();
+ if(!raw||typeof raw!=='object'||Array.isArray(raw))return base;
+ const o=(raw.office&&typeof raw.office==='object')?raw.office:{};
+ base.office.title=clip(o.title,60)||base.office.title;
+ base.office.tag=clip(o.tag,24)||base.office.tag;
+ base.office.subtitle=clip(o.subtitle,160)||base.office.subtitle;
+ base.office.org=clip(o.org,40);
+ const teams=(raw.teams&&typeof raw.teams==='object')?raw.teams:{};
+ DEPT_BASE.forEach(d=>{const t=teams[d.id];if(!t||typeof t!=='object')return;const c=base.teams[d.id];
+  c.icon=emojiClip(t.icon)||c.icon;c.name=clip(t.name,20)||c.name;c.short=clip(t.short,24)||c.short;c.task=clip(t.task,60)||c.task});
+ const staff=(raw.staff&&typeof raw.staff==='object')?raw.staff:{};
+ Object.keys(STAFF_BASE).forEach(id=>{const list=staff[id];if(!Array.isArray(list))return;
+  base.staff[id]=base.staff[id].map((s,i)=>{const r=list[i];if(!r||typeof r!=='object')return s;
+   return {name:clip(r.name,16)||s.name,role:clip(r.role,24)||s.role,emoji:emojiClip(r.emoji),color:isHex(r.color)?clean(r.color):''}})});
+ const quick=(raw.quick&&typeof raw.quick==='object')?raw.quick:{};
+ TYPE_IDS.forEach(t=>{if(typeof quick[t]==='string'&&clean(quick[t]))base.quick[t]=clip(quick[t],24)});
+ if(typeof raw.guide==='string'&&clean(raw.guide))base.guide=clip(raw.guide,400);
+ return base;
+}
+function loadCustom(){
+ let raw=null;
+ try{raw=JSON.parse(localStorage.getItem(CUSTOM_KEY)||'null')}catch{}
+ state.custom=normCustom(raw);
+}
+function saveCustom(){
+ try{localStorage.setItem(CUSTOM_KEY,JSON.stringify(state.custom))}catch{}
+}
+function officeLabel(){
+ const o=(state.custom&&state.custom.office)||OFFICE_DEFAULT;
+ return o.org?(o.org+' · '+o.title):o.title;
+}
+function quickLabel(t){const q=state.custom&&state.custom.quick;return (q&&q[t])||DOC_TYPES[t].name}
+/* 바꾼 값을 화면과 팀·직원 목록에 그대로 앉힌다(기본 배열을 덮어쓰되 DEPT_BASE·STAFF_BASE는 그대로 둔다). */
+function applyCustom(){
+ const c=state.custom||defaultCustom();
+ const o=c.office||OFFICE_DEFAULT;
+ const h=$('#ofOfficeTitle');if(h)h.textContent=o.title||OFFICE_DEFAULT.title;
+ const tag=$('#ofOfficeTag');if(tag)tag.textContent=o.tag||'';
+ const sub=$('#ofOfficeSub');if(sub)sub.textContent=o.subtitle||OFFICE_DEFAULT.subtitle;
+ const org=$('#ofOfficeOrg');if(org){org.textContent=o.org||'';org.hidden=!o.org}
+ try{document.title=officeLabel()}catch{}
+ DEPTS.forEach(d=>{const t=c.teams&&c.teams[d.id];if(!t)return;
+  const b=DEPT_BASE.find(x=>x.id===d.id)||d;
+  d.icon=t.icon||b.icon;d.name=t.name||b.name;d.short=t.short||b.short;d.task=t.task||b.task});
+ Object.keys(STAFF).forEach(id=>{const list=c.staff&&c.staff[id];if(!list)return;
+  STAFF[id].forEach((row,i)=>{const s=list[i];if(!s)return;const b=(STAFF_BASE[id]||[])[i]||{};
+   row[0]=s.name||b.name||'';row[1]=s.role||b.role||'';row[2]=s.emoji;row[3]=s.color})});
+ quickButtons();
+}
+
 /* ---------------- 3. 상태 ---------------- */
 const state={
  tab:'office',
@@ -87,6 +165,7 @@ const state={
  selectedTeam:'',
  busy:false,busyText:'',
  preview:null,
+ custom:null,
  notice:null
 };
 function nowIso(){return new Date().toISOString()}
@@ -356,7 +435,7 @@ function docMarkdown(doc){
  const out=['# '+doc.title,''];
  out.push('- 회원: '+(clean(doc.member)||'미지정'));
  out.push('- 작성일: '+dateKst(doc.at));
- out.push('- 담당: '+deptName(doc.team)+' · 석이의 내맘대로 오피스');
+ out.push('- 담당: '+deptName(doc.team)+' · '+officeLabel());
  out.push('- 상태: '+statusLabel(doc.status));
  out.push('');
  if(doc.warnings.length)out.push('> 확인할 점: '+doc.warnings.join(' / '),'');
@@ -379,7 +458,7 @@ function docWordHtml(doc){
   '<style>body{font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif;font-size:11pt;line-height:1.6;margin:20mm}h1{font-size:16pt;text-align:center}h2{font-size:12pt;margin:14pt 0 4pt}table{border-collapse:collapse;margin-bottom:12pt}td{border:1px solid #666;padding:4pt 6pt;font-size:10pt}p{margin:4pt 0}.warn{color:#8a4b12}</style></head><body>'+
   '<h1>'+esc(doc.title)+'</h1>'+
   '<table><tr><td>회원</td><td>'+esc(clean(doc.member)||'미지정')+'</td><td>작성일</td><td>'+esc(dateKst(doc.at))+'</td></tr>'+
-  '<tr><td>담당</td><td colspan="3">'+esc(deptName(doc.team))+' · 석이의 내맘대로 오피스</td></tr></table>'+
+  '<tr><td>담당</td><td colspan="3">'+esc(deptName(doc.team))+' · '+esc(officeLabel())+'</td></tr></table>'+
   rows+warn+'<p style="margin-top:16pt;color:#666">AI가 만든 초안입니다. 대표님 확인 전에는 확정 문서가 아닙니다.</p></body></html>';
 }
 function download(name,text,mime){
@@ -450,11 +529,20 @@ function statusOfTeam(id){
  if(n)return {cls:'doc',text:'완료 '+n};
  return d.doc?{cls:'doc',text:'문서 생성'}:{cls:'info',text:'안내'};
 }
+function personChips(teamId){
+ const list=STAFF[teamId]||[];
+ return list.map((r,i)=>{
+  const name=str(r[0]),role=str(r[1]),emoji=str(r[2]),color=str(r[3]);
+  const bg=isHex(color)?' style="background:'+esc(color)+'"':'';
+  return '<span class="of-person'+(i===0?' lead':'')+'"'+bg+' data-act="edit-staff" data-team="'+esc(teamId)+'" data-index="'+i+'" title="'+esc(role)+' — 누르면 이 직원의 이름·캐릭터를 바꿉니다">'+
+   (emoji?'<span class="of-av" aria-hidden="true">'+esc(emoji)+'</span>':'')+esc(name)+'</span>';
+ }).join('');
+}
 function renderTeams(){
  const box=$('#ofTeams');if(!box)return;
  box.innerHTML=DEPTS.map(d=>{
   const st=statusOfTeam(d.id);
-  const staff=(STAFF[d.id]||[]).map(([name,role],i)=>'<span class="of-person'+(i===0?' lead':'')+'" title="'+esc(role)+'">'+esc(name)+'</span>').join('');
+  const staff=personChips(d.id);
   const run=st.cls==='run'?'<span class="of-team-run"><span class="of-spin" aria-hidden="true"></span>'+esc(state.busyText||'작업 중')+'</span>':'';
   return '<button type="button" class="of-team" data-act="team" data-team="'+esc(d.id)+'" aria-pressed="'+(state.selectedTeam===d.id?'true':'false')+'" title="'+esc(d.name+' — '+d.task)+'">'+
    '<span class="of-team-top"><span class="of-ic" aria-hidden="true">'+esc(d.icon)+'</span><span class="of-team-name">'+esc(d.name)+'</span></span>'+
@@ -508,10 +596,10 @@ function renderDocs(){
 }
 function quickButtons(){
  const box=$('#ofQuick');if(!box)return;
- box.innerHTML=TYPE_IDS.map(t=>'<button type="button" data-act="quick" data-type="'+esc(t)+'">'+esc(DOC_TYPES[t].icon+' '+DOC_TYPES[t].name)+'</button>').join('');
+ box.innerHTML=TYPE_IDS.map(t=>'<button type="button" data-act="quick" data-type="'+esc(t)+'" title="'+esc(DOC_TYPES[t].name)+'">'+esc(DOC_TYPES[t].icon+' '+quickLabel(t))+'</button>').join('');
 }
 function renderGate(){
- const gate=$('#ofGate'),office=$('#ofOffice'),dash=$('#ofDash'),todo=$('#ofTodo');
+ const gate=$('#ofGate'),office=$('#ofOffice'),dash=$('#ofDash'),todo=$('#ofTodo'),custom=$('#ofCustom');
  if(!gate)return;
  const g=state.gate;
  const open=g.configured===true&&g.authed;
@@ -519,6 +607,7 @@ function renderGate(){
  if(office)office.hidden=!(open&&state.tab==='office');
  if(dash)dash.hidden=!(open&&state.tab==='dash');
  if(todo)todo.hidden=!(open&&state.tab==='todo');
+ if(custom)custom.hidden=!(open&&state.tab==='custom');
  if(open)return;
  const msg=$('#ofGateMsg'),code=$('#ofCode'),btn=gate.querySelector('[data-act="login"]');
  const title=$('#ofGateTitle'),desc=gate.querySelector('p');
@@ -595,11 +684,202 @@ function renderTodo(){
     '<button type="button" class="of-btn small" data-act="open" data-id="'+esc(d.id)+'">열기·수정</button></div></div>').join(''):'<div class="of-empty">고칠 초안이 없어요.</div>')+
   '</div>';
 }
+/* ---------------- 14-1. 오피스 꾸미기 (이름·캐릭터 직접 수정) ---------------- */
+let customRender=false;
+function swatchButtons(value){
+ const v=clean(value);
+ return AVATAR_COLORS.map(([label,hex])=>'<button type="button" class="of-swatch'+(v===hex?' on':'')+'" data-act="color-set" data-value="'+hex+'" style="background:'+hex+'" title="'+esc(label)+'" aria-label="'+esc(label)+'"></button>').join('');
+}
+function renderCustom(){
+ const el=$('#ofCustom');if(!el)return;
+ const c=state.custom||defaultCustom();
+ const teamRows=DEPTS.map(d=>{
+  const t=c.teams[d.id]||{};
+  return '<div class="of-cust-row" data-row="team:'+esc(d.id)+'">'+
+   '<div class="of-cust-line">'+
+    '<input class="of-cust-emoji" type="text" maxlength="4" data-cust="team:'+esc(d.id)+':icon" value="'+esc(t.icon||'')+'" aria-label="'+esc(d.name)+' 아이콘">'+
+    '<button type="button" class="of-btn small ghost" data-act="emoji-pick" title="아이콘 고르기">🙂</button>'+
+    '<input type="text" maxlength="20" data-cust="team:'+esc(d.id)+':name" value="'+esc(t.name||'')+'" aria-label="팀 이름" placeholder="팀 이름">'+
+    '<input type="text" maxlength="24" data-cust="team:'+esc(d.id)+':short" value="'+esc(t.short||'')+'" aria-label="방 이름" placeholder="방 이름(영문)">'+
+   '</div>'+
+   '<div class="of-cust-line">'+
+    '<input class="of-cust-wide" type="text" maxlength="60" data-cust="team:'+esc(d.id)+':task" value="'+esc(t.task||'')+'" aria-label="팀이 하는 일" placeholder="팀이 하는 일">'+
+   '</div></div>';
+ }).join('');
+ const staffRows=Object.keys(STAFF_BASE).map(id=>{
+  const d=DEPT[id]||{name:id,icon:''};
+  const list=(c.staff&&c.staff[id])||[];
+  const rows=list.map((s,i)=>'<div class="of-cust-row" id="ofCustStaff-'+esc(id)+'-'+i+'" data-row="staff:'+esc(id)+':'+i+'">'+
+   '<span class="of-person of-preview'+(i===0?' lead':'')+'"'+(isHex(s.color)?' style="background:'+esc(s.color)+'"':'')+'>'+
+    '<span class="of-av" aria-hidden="true">'+esc(s.emoji||'')+'</span><span class="pv-name">'+esc(s.name||'')+'</span></span>'+
+   '<div class="of-cust-line">'+
+    '<input type="text" maxlength="16" data-cust="staff:'+esc(id)+':'+i+':name" value="'+esc(s.name||'')+'" aria-label="직원 이름" placeholder="이름">'+
+    '<input type="text" maxlength="24" data-cust="staff:'+esc(id)+':'+i+':role" value="'+esc(s.role||'')+'" aria-label="직책" placeholder="직책">'+
+    '<input class="of-cust-emoji" type="text" maxlength="4" data-cust="staff:'+esc(id)+':'+i+':emoji" value="'+esc(s.emoji||'')+'" aria-label="캐릭터">'+
+    '<button type="button" class="of-btn small ghost" data-act="emoji-pick" title="캐릭터 고르기">🙂</button>'+
+   '</div>'+
+   '<div class="of-swatches">'+(i===0?'<span class="of-swatch-tag">팀장</span>':'')+swatchButtons(s.color)+
+    '<button type="button" class="of-btn small ghost" data-act="color-clear">색 없이</button>'+
+    '<input type="color" class="of-color" data-cust="staff:'+esc(id)+':'+i+':color" value="'+(isHex(s.color)?s.color:'#e8f1f5')+'" aria-label="아바타 배경색">'+
+   '</div></div>').join('');
+  return '<div class="of-cust-team"><h3>'+esc((d.icon||'')+' '+d.name)+' <span class="of-count">'+list.length+'명</span></h3>'+rows+'</div>';
+ }).join('');
+ const quickRows=TYPE_IDS.map(t=>'<label class="of-cust-q">'+esc(DOC_TYPES[t].icon+' '+DOC_TYPES[t].name)+'<input type="text" maxlength="24" data-cust="quick:'+esc(t)+'" value="'+esc(quickLabel(t))+'" aria-label="'+esc(DOC_TYPES[t].name)+' 버튼 문구"></label>').join('');
+ el.innerHTML=
+  '<div class="of-panel"><h2>🏷️ 오피스 이름·기관명</h2>'+'<p class="of-sub">바꾸면 머리글과 문서 타이틀에 바로 반영됩니다.</p>'+
+   '<div class="of-cust-grid2">'+
+    '<label>오피스 이름<input type="text" maxlength="60" data-cust="office:title" value="'+esc(c.office.title)+'"></label>'+
+    '<label>기관명 (문서 머리말)<input type="text" maxlength="40" data-cust="office:org" value="'+esc(c.office.org||'')+'" placeholder="예) 새희망둥지"></label>'+
+    '<label>영문 태그<input type="text" maxlength="24" data-cust="office:tag" value="'+esc(c.office.tag)+'"></label>'+
+   '</div>'+
+   '<label>부제<input type="text" maxlength="160" data-cust="office:subtitle" value="'+esc(c.office.subtitle)+'"></label>'+
+   '<div class="of-row of-cust-actions">'+
+    '<button type="button" class="of-btn small primary" data-act="custom-save">저장</button>'+
+    '<button type="button" class="of-btn small ghost" data-act="custom-export">설정 JSON 내보내기</button>'+
+    '<button type="button" class="of-btn small ghost" data-act="custom-import">설정 JSON 가져오기</button>'+
+    '<button type="button" class="of-btn small danger" data-act="custom-reset">기본값으로 초기화</button>'+
+   '</div>'+
+   '<input type="file" id="ofCustFile" class="of-file" accept=".json,application/json">'+
+   '<p class="of-footnote">고친 내용은 입력하는 대로 이 브라우저에 저장됩니다. 다른 PC에서 이어 쓰려면 「설정 JSON 내보내기」로 받은 파일을 그 PC에서 「설정 JSON 가져오기」로 열어 주세요. 원작자 크레딧과 화면 구성은 그대로 남습니다.</p>'+
+  '</div>'+
+  '<div class="of-panel" style="margin-top:12px"><h2>🏢 팀 이름·아이콘·하는 일 <span class="of-count">'+DEPTS.length+'</span></h2><p class="of-sub">팀 카드에 보이는 아이콘·이름·방 이름·하는 일을 바꿉니다.</p>'+teamRows+'</div>'+
+  '<div class="of-panel" style="margin-top:12px"><h2>👥 직원 이름·직책·캐릭터 <span class="of-count">'+String(Object.values(STAFF_BASE).reduce((a,x)=>a+x.length,0))+'</span></h2><p class="of-sub">이름·직책·캐릭터(이모지)와 아바타 배경색을 바꿉니다. 쓰는 이모지가 없으면 칸에 직접 붙여넣어도 됩니다.</p>'+staffRows+'</div>'+
+  '<div class="of-panel" style="margin-top:12px"><h2>⌨️ 빠른 지시 버튼·안내 문구</h2><p class="of-sub">「대표 지시창」 아래 빠른 버튼의 문구와, 지시를 알아듣지 못했을 때 보여 줄 안내 문구입니다.</p>'+
+   '<div class="of-cust-quick">'+quickRows+'</div>'+
+   '<label class="of-cust-guide">안내 문구<textarea maxlength="400" rows="4" data-cust="guide">'+esc(c.guide)+'</textarea></label>'+
+  '</div>';
+}
+function writeCustom(key,raw){
+ const c=state.custom;if(!c)return;
+ const p=str(key).split(':'),v=str(raw);
+ if(p[0]==='office'){
+  const f=p[1];
+  if(f!=='title'&&f!=='tag'&&f!=='subtitle'&&f!=='org')return;
+  c.office[f]=clean(v).slice(0,f==='subtitle'?160:f==='org'?40:f==='tag'?24:60);
+ }else if(p[0]==='team'){
+  const t=c.teams[p[1]];if(!t)return;
+  const f=p[2];
+  if(f!=='icon'&&f!=='name'&&f!=='short'&&f!=='task')return;
+  t[f]=(f==='icon'?emojiClip(v):clip(v,f==='task'?60:f==='short'?24:20));
+ }else if(p[0]==='staff'){
+  const list=c.staff[p[1]];if(!list)return;
+  const s=list[Number(p[2])];if(!s)return;
+  const f=p[3];
+  if(f==='color'){s.color=isHex(v)?clean(v):''}
+  else if(f==='name'||f==='role'||f==='emoji')s[f]=(f==='emoji'?emojiClip(v):clip(v,f==='role'?24:16));
+  else return;
+ }else if(p[0]==='quick'){
+  if(!DOC_TYPES[p[1]])return;
+  c.quick[p[1]]=clean(v).slice(0,24)||DOC_TYPES[p[1]].name;
+ }else if(p[0]==='guide'){
+  c.guide=clean(v).slice(0,400)||GUIDE_DEFAULT;
+ }else return;
+ applyCustom();
+ saveCustom();
+}
+function refreshCustomPreview(row){
+ if(!row||!row.dataset)return;
+ const p=str(row.dataset.row).split(':');
+ if(p[0]!=='staff')return;
+ const s=state.custom&&state.custom.staff&&state.custom.staff[p[1]]&&state.custom.staff[p[1]][Number(p[2])];
+ if(!s)return;
+ const pv=row.querySelector('.of-preview');if(!pv)return;
+ pv.style.background=isHex(s.color)?s.color:'';
+ pv.innerHTML='<span class="of-av" aria-hidden="true">'+esc(s.emoji||'')+'</span><span class="pv-name">'+esc(s.name||'')+'</span>';
+}
+function customInput(input){
+ const key=input&&input.dataset?input.dataset.cust:'';
+ if(!key)return;
+ writeCustom(key,input.value);
+ customRender=false;
+ const row=input.closest?input.closest('.of-cust-row'):null;
+ refreshCustomPreview(row);
+ paint();
+}
+function toggleEmojiPalette(btn){
+ const row=btn.closest?btn.closest('.of-cust-row'):null;if(!row)return;
+ const old=row.querySelector('.of-emoji-pop');
+ if(old){old.remove();return}
+ const pop=document.createElement('div');
+ pop.className='of-emoji-pop';
+ pop.innerHTML=EMOJI_PRESETS.map(e=>'<button type="button" data-act="emoji-set" data-value="'+e+'">'+e+'</button>').join('');
+ row.appendChild(pop);
+}
+function pickEmoji(btn){
+ const row=btn.closest?btn.closest('.of-cust-row'):null;if(!row)return;
+ const input=row.querySelector('input.of-cust-emoji');if(!input)return;
+ input.value=str(btn.dataset.value);
+ customInput(input);
+ const pop=row.querySelector('.of-emoji-pop');if(pop)pop.remove();
+}
+function pickColor(btn,hex){
+ const row=btn.closest?btn.closest('.of-cust-row'):null;if(!row)return;
+ const p=str(row.dataset.row).split(':');
+ if(p[0]!=='staff')return;
+ const key='staff:'+p[1]+':'+p[2]+':color';
+ const v=hex===undefined?str(btn.dataset.value):hex;
+ writeCustom(key,v);
+ const input=row.querySelector('input.of-color');
+ if(input&&v){try{input.value=v}catch{}}
+ row.querySelectorAll('.of-swatch').forEach(s=>s.classList.toggle('on',str(s.dataset.value)===v));
+ refreshCustomPreview(row);
+ customRender=false;paint();
+}
+function openStaffEditor(teamId,index){
+ if(!DEPT[teamId]&&!STAFF[teamId])return;
+ state.tab='custom';customRender=true;paint();
+ const row=$('#ofCustStaff-'+teamId+'-'+index);
+ if(!row){notify('그 직원을 꾸미기 화면에서 찾지 못했습니다. 새로 고침한 뒤 다시 시도해 주세요.','warn');return}
+ row.classList.add('focus');
+ if(typeof row.scrollIntoView==='function'){try{row.scrollIntoView({block:'center'})}catch{}}
+ const input=row.querySelector('input[data-cust$=":name"]');
+ if(input&&typeof input.focus==='function'){try{input.focus()}catch{}}
+ notify('「'+(state.custom.teams[teamId].name||'')+'」 '+((state.custom.staff[teamId]&&state.custom.staff[teamId][index]||{}).name||'')+' 님의 이름·캐릭터 칸입니다. 고치면 바로 저장됩니다.','ok');
+}
+function exportCustom(){
+ const name='오피스_꾸미기_설정_'+dateKst().replace(/-/g,'')+'.json';
+ const ok=download(name,JSON.stringify(state.custom,null,2),'application/json;charset=utf-8');
+ if(ok)notify('오피스 꾸미기 설정을 JSON 파일로 내려받았습니다. 다른 PC에서 「설정 JSON 가져오기」로 열면 그대로 이어 쓸 수 있습니다.','ok');
+}
+function importCustom(text){
+ let raw=null;
+ try{raw=JSON.parse(str(text))}catch{notify('JSON 파일을 읽지 못했습니다. 이 화면에서 내보낸 파일인지 확인해 주세요.','err');return {ok:false,message:'JSON을 읽지 못했습니다.'}}
+ if(!raw||typeof raw!=='object'||Array.isArray(raw)){notify('JSON 파일 형식이 맞지 않습니다. 이 화면에서 내보낸 파일을 써 주세요.','err');return {ok:false,message:'형식이 맞지 않습니다.'}}
+ state.custom=normCustom(raw);
+ applyCustom();saveCustom();
+ customRender=true;paint();
+ notify('오피스 꾸미기 설정을 가져왔습니다. 마음에 들지 않으면 「기본값으로 초기화」를 눌러 주세요.','ok');
+ return {ok:true,message:'가져왔습니다.'};
+}
+function importCustomFile(input){
+ const f=input&&input.files&&input.files[0];
+ if(!f)return;
+ try{
+  const FR=typeof window.FileReader==='function'?window.FileReader:null;
+  if(!FR){notify('이 브라우저에서는 파일을 읽지 못합니다. 설정 JSON을 열어 내용을 붙여넣는 방식으로 다시 시도해 주세요.','err');return}
+  const fr=new FR();
+  fr.onload=()=>{importCustom(fr.result);try{input.value=''}catch{}};
+  fr.onerror=()=>notify('설정 파일을 읽지 못했습니다.','err');
+  fr.readAsText(f);
+ }catch(e){notify('설정 파일을 읽지 못했습니다.','err')}
+}
+function resetCustom(){
+ let yes=false;
+ try{yes=typeof window.confirm==='function'?window.confirm('오피스 이름·팀 이름·직원 이름과 캐릭터 설정을 처음 상태로 되돌립니다. 만든 문서와 결재는 그대로 남습니다. 계속할까요?'):false}catch{yes=false}
+ if(!yes)return;
+ state.custom=defaultCustom();
+ try{localStorage.removeItem(CUSTOM_KEY)}catch{}
+ applyCustom();
+ customRender=true;paint();
+ notify('오피스 꾸미기를 처음 상태로 되돌렸습니다.','ok');
+}
+
 function paint(){
  $$('.of-tab').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===state.tab?'true':'false'));
  renderGate();
  renderTeams();renderFeed();renderApprovals();renderDocs();
  renderDash();renderTodo();
+ if(customRender){customRender=false;renderCustom();}
  const busyEl=$('#ofBusy');
  if(busyEl)busyEl.textContent=state.busy?('⏳ '+state.busyText):'';
  $$('#ofOffice [data-act="run"],#ofOffice [data-act="quick"],#ofOffice [data-act="brief"]').forEach(b=>{b.disabled=!!state.busy});
@@ -729,7 +1009,7 @@ document.addEventListener('click',ev=>{
  if(!el){if(ev.target&&ev.target.id==='ofModal'&&state.preview)closeModal();return}
  const act=el.dataset.act;
  const id=el.dataset.id||'';
- if(act==='tab'){state.tab=el.dataset.tab||'office';clearNotice();paint();return}
+ if(act==='tab'){state.tab=el.dataset.tab||'office';if(state.tab==='custom')customRender=true;clearNotice();paint();return}
  if(act==='login'){login();return}
  if(act==='relogin-check'){state.gate.checked=false;checkStatus();return}
  if(act==='run'){
@@ -738,7 +1018,7 @@ document.addEventListener('click',ev=>{
   if(isBrief(cmd)){briefNow();return}
   const type=pickType(cmd)||(!cmd&&clean(state.note)?'log':'');
   if(!type){
-   pushFeed('system','비서실','이렇게 지시해 주세요 — 「상담일지 초안 써 줘」 · 「재활계획서」 · 「재활평가서」 · 「주치의편지」 · 「프로그램 활동지」 · 「기록 검수」 · 「현황 보고」. 상담메모를 넣고 지시하면 바로 문서로 만듭니다.');
+   pushFeed('system','비서실',(state.custom&&state.custom.guide)||GUIDE_DEFAULT);
    paint();return;
   }
   runJob(type);return;
@@ -773,9 +1053,20 @@ document.addEventListener('click',ev=>{
  if(act==='modal-close'){closeModal();return}
  if(act==='save-preview'){savePreview(id);return}
  if(act==='add-section'){addSection();return}
+ if(act==='edit-staff'){openStaffEditor(el.dataset.team||'',Number(el.dataset.index)||0);return}
+ if(act==='custom-save'){saveCustom();customRender=true;paint();notify('오피스 꾸미기 설정을 저장했습니다. 이 브라우저를 닫았다 열어도 그대로 남습니다.','ok');return}
+ if(act==='custom-export'){exportCustom();return}
+ if(act==='custom-import'){const f=$('#ofCustFile');if(f)f.click();else notify('가져오기 칸을 찾지 못했습니다. 화면을 새로 고침한 뒤 다시 시도해 주세요.','err');return}
+ if(act==='custom-reset'){resetCustom();return}
+ if(act==='emoji-pick'){toggleEmojiPalette(el);return}
+ if(act==='emoji-set'){pickEmoji(el);return}
+ if(act==='color-set'){pickColor(el);return}
+ if(act==='color-clear'){pickColor(el,'');return}
 });
 document.addEventListener('input',ev=>{
- const t=ev.target;if(!t||!t.id)return;
+ const t=ev.target;if(!t)return;
+ if(t.dataset&&t.dataset.cust){customInput(t);return}
+ if(!t.id)return;
  if(t.id==='ofMember'){state.member=str(t.value).slice(0,40);setPiiContext();save();return}
  if(t.id==='ofGlobal'){state.global=str(t.value).slice(0,2000);setPiiContext();save();return}
  if(t.id==='ofNote'){state.note=str(t.value).slice(0,NOTE_MAX);updateNoteCount();save();return}
@@ -791,6 +1082,10 @@ function updateNoteCount(){
  const el=$('#ofNoteCount');
  if(el)el.textContent=state.note.length.toLocaleString()+' / '+NOTE_MAX.toLocaleString()+'자';
 }
+document.addEventListener('change',ev=>{
+ const t=ev.target;if(!t)return;
+ if(t.id==='ofCustFile'){importCustomFile(t);return}
+});
 
 function syncInputs(){
  const m=$('#ofMember'),g=$('#ofGlobal'),n=$('#ofNote'),c=$('#ofCommand');
@@ -850,6 +1145,8 @@ function fillInputs(){
 }
 function init(){
  load();
+ loadCustom();
+ applyCustom();
  setPiiContext();
  fillInputs();
  quickButtons();
@@ -861,5 +1158,7 @@ else init();
 
 // 시험·점검용 손잡이(화면에서는 쓰지 않습니다)
 window.RehabOffice={state,DEPTS,STAFF,DOC_TYPES,pickType,isBrief,buildRequest,parseAnswer,docMarkdown,docPlain,
- runJob,approve,reject,checkStatus,paint,docCopyHtml,fileBase,localChecks,NOTE_MAX};
+ runJob,approve,reject,checkStatus,paint,docCopyHtml,fileBase,localChecks,NOTE_MAX,
+ defaultCustom,normCustom,loadCustom,saveCustom,applyCustom,writeCustom,importCustom,exportCustom,resetCustom,
+ officeLabel,quickLabel,openStaffEditor,DEPT_BASE,STAFF_BASE,EMOJI_PRESETS,AVATAR_COLORS,CUSTOM_KEY};
 })();
