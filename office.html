@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>석이의 내맘대로 오피스</title>
+<meta name="description" content="상담메모를 넣으면 AI가 상담일지·재활계획서·재활평가서·주치의편지 초안을 만들고, 대표 결재를 거쳐 결과물 창고에 쌓입니다. 실제 문서 생성 화면.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#183348">
+<link rel="stylesheet" href="fonts/pretendard/pretendardvariable-dynamic-subset.css">
+<link rel="stylesheet" href="office.css?v=3.28.2">
+</head>
+<body>
+<div class="of-shell">
+
+ <header class="of-hero">
+  <div class="of-brand">
+   <h1 id="ofOfficeTitle">석이의 내맘대로 오피스</h1>
+   <span class="of-tag" id="ofOfficeTag">naemam_office.exe</span>
+   <span class="of-org" id="ofOfficeOrg" hidden></span>
+   <p id="ofOfficeSub">상담메모 → 상담일지 → 결재 → 계획서·평가서·편지 · 실제 AI가 쓰고, 대표님이 결정합니다</p>
+  </div>
+  <div class="of-hero-links">
+   <button type="button" data-act="tab" data-tab="custom" title="오피스 이름·팀 이름·직원 이름과 캐릭터를 직접 바꿉니다">⚙️ 오피스 꾸미기</button>
+   <a href="index.html" title="상담일지 정리표에서 목표·계획서·평가서까지 쓰는 화면">일지 중심 작성</a>
+   <a href="forms.html" title="재활계획서·재활평가서·주치의편지 양식과 인쇄">양식·인쇄</a>
+  </div>
+ </header>
+
+ <nav class="of-tabs" role="tablist" aria-label="오피스 화면">
+  <button type="button" class="of-tab" role="tab" data-act="tab" data-tab="office" aria-selected="true">🎮 라이브 오피스</button>
+  <button type="button" class="of-tab" role="tab" data-act="tab" data-tab="dash" aria-selected="false">📊 대시보드</button>
+  <button type="button" class="of-tab" role="tab" data-act="tab" data-tab="todo" aria-selected="false">📋 대표 할 일</button>
+  <button type="button" class="of-tab" role="tab" data-act="tab" data-tab="custom" aria-selected="false">⚙️ 오피스 꾸미기</button>
+ </nav>
+
+ <div id="ofNotice" class="of-notice" role="status" aria-live="polite"></div>
+
+ <!-- 접속 확인 -->
+ <section id="ofGate" class="of-gate" hidden aria-labelledby="ofGateTitle">
+  <h2 id="ofGateTitle">기관 접속 확인</h2>
+  <p>이 화면은 회원 기록을 다룹니다. 기관 관리자가 정한 접속 코드를 넣어야 열립니다. AI 회사 API 키가 아닙니다.</p>
+  <label for="ofCode" class="of-hidden">기관 접속 코드</label>
+  <input id="ofCode" class="of-code" type="password" autocomplete="off" placeholder="기관 접속 코드">
+  <div class="of-row">
+   <button type="button" class="of-btn primary" data-act="login">접속</button>
+   <button type="button" class="of-btn ghost" data-act="relogin-check">상태 다시 확인</button>
+  </div>
+  <p id="ofGateMsg" class="of-gate-msg" role="status" aria-live="polite"></p>
+ </section>
+
+ <!-- 라이브 오피스 -->
+ <section id="ofOffice" class="of-grid" hidden>
+  <div class="of-col of-col-teams">
+   <div class="of-panel">
+    <h2>🏢 오피스 · 12개 팀 <span class="of-count" id="ofTeamCount">0</span></h2>
+    <p class="of-sub">팀을 누르면 그 팀에 일을 맡깁니다. 실제로 움직이는 팀에는 <span class="of-spin" aria-hidden="true"></span> 표시가 붙습니다.</p>
+    <div class="of-floor"><div class="of-teams" id="ofTeams"></div></div>
+    <p class="of-footnote">팀 구성은 원본 툴(AI Office 시작 파일)의 12부서·32명을 그대로 이어받았습니다. 이름·아이콘·직원 캐릭터는 <b>⚙️ 오피스 꾸미기</b>에서 직접 바꿔 저장할 수 있고, 직원 이름을 누르면 그 직원의 이름·캐릭터 칸으로 바로 갑니다.</p>
+   </div>
+  </div>
+
+  <div class="of-col">
+   <div class="of-panel">
+    <h2>🎤 대표 지시창</h2>
+    <div class="of-console">
+     <div class="of-console-title">ceo.console</div>
+     <div class="of-field">
+      <label for="ofMember">회원 (가명 관리번호)</label>
+      <input id="ofMember" type="text" autocomplete="off" placeholder="회원 001" maxlength="40">
+     </div>
+     <div class="of-field">
+      <label for="ofGlobal">AI로 보낼 때 가릴 이름 (선택)</label>
+      <input id="ofGlobal" type="text" autocomplete="off" placeholder="쉼표로 구분 · 비워도 자동으로 가립니다" maxlength="2000">
+     </div>
+     <div class="of-field">
+      <label for="ofNote">상담메모 · 지시 자료</label>
+      <textarea id="ofNote" class="of-note" spellcheck="false" maxlength="16000" placeholder="두서없어도 괜찮습니다. 날짜·상황·회원 말·직원이 한 일을 적어 주세요."></textarea>
+      <div class="of-hint"><span>AI로 보내기 전에 이름·연락처·주소는 자동으로 가립니다.</span><span id="ofNoteCount">0 / 16,000자</span></div>
+     </div>
+     <div class="of-field">
+      <label for="ofCommand">지시</label>
+      <input id="ofCommand" type="text" autocomplete="off" maxlength="500" placeholder="예: 상담일지 초안 써줘 / 이번 분기 재활계획서 / 재활평가서로 넘어가">
+     </div>
+     <div class="of-row">
+      <button type="button" class="of-btn primary" data-act="run">지시</button>
+      <button type="button" class="of-btn ghost" data-act="brief">현황 보고</button>
+      <button type="button" class="of-btn ghost" data-act="clear-note">자료 비우기</button>
+     </div>
+     <div class="of-quick" id="ofQuick"></div>
+     <p class="of-footnote" id="ofBusy" role="status" aria-live="polite"></p>
+    </div>
+   </div>
+
+   <div class="of-panel">
+    <h2>💬 진행 · 보고 <span class="of-count" id="ofFeedCount">0</span></h2>
+    <div class="of-feed" id="ofFeed"></div>
+   </div>
+  </div>
+
+  <div class="of-col">
+   <div class="of-panel">
+    <h2>🗳️ 대표 결재 <span class="of-count" id="ofApCount">0</span></h2>
+    <p class="of-sub">상담일지에서 뽑은 목표 후보만 올라옵니다. 승인하면 그 목표로 재활계획서를 씁니다.</p>
+    <div id="ofApprovals"></div>
+   </div>
+
+   <div class="of-panel">
+    <h2>🗄️ 결과물 창고 <span class="of-count" id="ofDocCount">0</span></h2>
+    <p class="of-sub">누르면 바로 읽고 고칠 수 있습니다. .md · .txt · .doc 내려받기, 한글 붙여넣기 복사.</p>
+    <div id="ofDocs"></div>
+   </div>
+  </div>
+ </section>
+
+ <!-- 대시보드 -->
+ <section id="ofDash" hidden></section>
+
+ <!-- 대표 할 일 -->
+ <section id="ofTodo" hidden></section>
+
+ <!-- 오피스 꾸미기(이름·캐릭터 직접 수정) -->
+ <section id="ofCustom" hidden aria-label="오피스 꾸미기"></section>
+
+ <footer class="of-credit">
+  <div>이 툴은 갓생맘 🎀이 만들었어요 · <a href="https://instagram.com/godseng.mom" target="_blank" rel="noopener noreferrer">📷 @godseng.mom — 더 많은 크리에이터 툴 보러가기 →</a></div>
+  <div class="of-credit-rule">© godseng.mom · 자유롭게 쓰되 무단 재판매 금지</div>
+ </footer>
+</div>
+
+<div id="ofModal" class="of-modal" aria-hidden="true">
+ <div class="of-modal-inner" role="dialog" aria-modal="true" aria-labelledby="ofModalTitle">
+  <div class="of-modal-head">
+   <h2 id="ofModalTitle">문서 미리보기</h2>
+   <button type="button" class="of-btn small ghost" data-act="modal-close">닫기</button>
+  </div>
+  <div id="ofModalBody"></div>
+ </div>
+</div>
+
+<script src="pii-core.js?v=3.28.2" defer></script>
+<script src="office.js?v=3.28.2" defer></script>
+</body>
+</html>

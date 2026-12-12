@@ -73,6 +73,7 @@ function buildPage(html){
  h=h.replace(/<!--\s*CSP:[\s\S]*?-->\s*/,'').replace(/<title>[^<]*<\/title>/,'<title>재활계획서 Claude판</title>');
  h=h.replace(/<link rel="manifest"[^>]*>\s*/i,'').replace(/<link rel="(?:icon|apple-touch-icon)"[^>]*>\s*/gi,'').replace(/<meta name="theme-color"[^>]*>\s*/i,'');
  h=h.replace(/<a class="btn small primary" href="\.\/"[^>]*>[\s\S]*?<\/a>\s*/,'');
+ h=h.replace(/<a class="btn small" href="office\.html"[^>]*>[\s\S]*?<\/a>\s*/,'');  // v3.28.2: Claude판에는 오피스 화면이 없다
  h=h.replace(/(href|src)="([^"?]+)\?v=[^"]*"/g,'$1="$2"');
  h=h.replace(/<link rel="stylesheet" href="fonts\/[^"]*">\s*/,'');
  h=h.replace(/<\/head>/i,HOST_CSS+'\n</head>');
