@@ -1,7 +1,7 @@
 /* v3.25.0 일지 정리표 화면 — 이전 화면과 같은 맑은 블루 색 */
 :root{
- --bg:#E9EDF2;--surface:#FFFFFF;--surface-2:#FAFBFC;--line:#D9DDE3;--line-soft:#E7EAEE;
- --text:#15191E;--muted:#646B75;--primary:#0D74CE;--primary-hover:#0B62B0;--primary-soft:#EAF4FE;--primary-line:#BEDDF8;
+ --bg:#FDF3F8;--surface:#FFFFFF;--surface-2:#FCFAFE;--line:#E6DEF0;--line-soft:#EFE9F5;
+ --text:#2F2A45;--muted:#6F6889;--primary:#7D63C9;--primary-hover:#6A52B5;--primary-soft:#F3ECFF;--primary-line:#DCD0F6;
  --ok:#18794E;--ok-soft:#E9F6EE;--warn:#B54708;--warn-soft:#FEF3E7;--risk:#C4320A;--risk-soft:#FFF0EB;
 }
 *{box-sizing:border-box}

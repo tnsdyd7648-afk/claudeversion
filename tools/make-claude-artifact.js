@@ -98,7 +98,7 @@ function main(){
  if(r.problems.length){console.error('사람이 확인해야 할 곳:\n- '+r.problems.join('\n- '));if(!process.env.ALLOW_PROBLEMS)process.exit(1)}
  new Function(r.code); // 문법 확인
  fs.writeFileSync(path.join(OUT,'app.js'),r.code);
- for(const f of ['claude-host.js','hwp-paste.js','doctor-letter.js','pro-knowledge.js','document-check.js','theme.css'])copy(path.join(ROOT,f),path.join(OUT,f));
+ for(const f of ['claude-host.js','hwp-paste.js','hwpx-template.js','hwpx-export.js','doctor-letter.js','pro-knowledge.js','document-check.js','theme.css'])copy(path.join(ROOT,f),path.join(OUT,f));
  // 글꼴(Pretendard 92개 파일)은 싣지 않고 컴퓨터 글꼴(맑은 고딕 등)을 쓴다 — 아티팩트 파일 수를 줄임.
  fs.writeFileSync(path.join(OUT,'index.html'),buildPage(fs.readFileSync(path.join(ROOT,'forms.html'),'utf8')));
  const files=[];(function ls(d){for(const e of fs.readdirSync(d,{withFileTypes:true})){const p=path.join(d,e.name);if(e.isDirectory())ls(p);else files.push(path.relative(OUT,p))}})(OUT);

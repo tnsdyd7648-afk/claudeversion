@@ -1,4 +1,4 @@
-/* v3.21.69 화면 디자인 — 맑은 블루 · 짙은 남색 바탕
+/* v3.21.69 화면 디자인 — (2026-12-15부터 seok'office 파스텔: 라벤더·분홍 색 값만 바꿈)
    화면에만 적용한다(@media screen). 인쇄되는 문서 서식과 글꼴은 바꾸지 않는다.
    참고한 오픈소스: Pretendard 글꼴(SIL OFL 1.1, fonts/pretendard/LICENSE.txt), Radix Colors 색 단계(MIT), shadcn/ui 구성 요소 방식(MIT) */
 :root{
@@ -13,57 +13,57 @@
  --shadow-btn:0 1px 2px rgba(20,32,56,.2);
  --shadow-sheet:0 1px 2px rgba(16,24,40,.06),0 10px 30px -10px rgba(16,24,40,.18);
  /* 바탕·면 */
- --bg:#1F2B3D;
- --page-bg:#1F2B3D;
+ --bg:#F3ECFB;
+ --page-bg:#F3ECFB;
  --surface:#FFFFFF;
- --surface-2:#FAFBFC;
- --surface-3:#F0F2F5;
- --desk:#E9EDF2;
- --hover-bg:#F2F4F7;
+ --surface-2:#FCFAFE;
+ --surface-3:#F5F0FB;
+ --desk:#F6EEFA;
+ --hover-bg:#F7F2FC;
  /* 선 */
- --line:#D9DDE3;
- --line-soft:#E7EAEE;
- --line-strong:#C2C8D0;
- --line-input:#D3D8DF;
+ --line:#E6DEF0;
+ --line-soft:#EFE9F5;
+ --line-strong:#D3C7E3;
+ --line-input:#DDD2EA;
  /* 글자 */
- --text:#15191E;
- --muted:#646B75;
- --muted-strong:#464D57;
- --placeholder:#9BA2AC;
+ --text:#2F2A45;
+ --muted:#6F6889;
+ --muted-strong:#4F4868;
+ --placeholder:#A59DBB;
  /* 주 색(맑은 블루) */
- --primary:#0D74CE;
- --primary-hover:#0B62B0;
- --primary-strong:#0A5AA6;
- --primary-soft:#EAF4FE;
- --primary-line:#BEDDF8;
+ --primary:#7D63C9;
+ --primary-hover:#6A52B5;
+ --primary-strong:#5F48A8;
+ --primary-soft:#F3ECFF;
+ --primary-line:#DCD0F6;
  --on-primary:#FFFFFF;
- --focus:#0D74CE;
- --focus-ring:rgba(13,116,206,.2);
+ --focus:#7D63C9;
+ --focus-ring:rgba(125,99,201,.22);
  /* 머리글·표시 */
  --header-bg:#FFFFFF;
  --header-text:#15191E;
  --header-sub:#6B727C;
- --header-line:#E7EAEE;
- --mark-bg:#0D74CE;
+ --header-line:#EFE9F5;
+ --mark-bg:#FF8FB1;
  --mark-text:#FFFFFF;
  --mark-radius:11px;
- --mark-shadow:0 2px 6px rgba(13,116,206,.3);
+ --mark-shadow:0 2px 6px rgba(255,143,177,.4);
  /* 왼쪽 메뉴(짙은 남색 바탕 위) */
- --nav-text:#C9D4E3;
- --nav-label:#8FA0B8;
- --nav-hover-bg:rgba(255,255,255,.08);
- --nav-hover-text:#FFFFFF;
+ --nav-text:#4A4068;
+ --nav-label:#8A7FB0;
+ --nav-hover-bg:rgba(139,111,214,.12);
+ --nav-hover-text:#2F2A45;
  --nav-active-bg:#FFFFFF;
- --nav-active-text:#0A5AA6;
+ --nav-active-text:#7D63C9;
  --nav-active-bar:transparent;
  /* 안내 상자 */
  --warn-bg:#FFF7E6;
  --warn-line:#F2DFB4;
  --warn-bar:#D49B2B;
  --warn-text:#6F4A12;
- --info-bg:#F0F7FF;
- --info-line:#D3E6FA;
- --info-bar:#0D74CE;
+ --info-bg:#F6F1FF;
+ --info-line:#E3D9F7;
+ --info-bar:#8B6FD6;
  --danger-bg:#FDEEEC;
  --danger-line:#F0C3BB;
  --danger-text:#B0352A;

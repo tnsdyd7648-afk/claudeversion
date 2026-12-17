@@ -28,7 +28,7 @@ function boot(dir,{stored,confirmFn,ai,storage,pdf,aiStatus,guidance,research,ho
  const errors=[];w.addEventListener('error',e=>errors.push(String(e.message||e.error)));
  if(storage)for(const [k,v] of Object.entries(storage))w.localStorage.setItem(k,v);
  if(stored)w.localStorage.setItem(KEY,JSON.stringify(stored));
- for(const f of ['hwp-paste.js','doctor-letter.js','pro-knowledge.js','document-check.js']){const hp=path.join(dir,f);if(fs.existsSync(hp))w.eval(fs.readFileSync(hp,'utf8'))}
+ for(const f of ['hwp-paste.js','doctor-letter.js','pro-knowledge.js','document-check.js','hwpx-template.js','hwpx-export.js']){const hp=path.join(dir,f);if(fs.existsSync(hp))w.eval(fs.readFileSync(hp,'utf8'))}
  if(guidance!==undefined)w.__guidance=guidance;
  // v3.28.0 Claude판 시험: host={sample,downloads,app} 이면 claude.ai 화면처럼 window.claude를 만들고 claude-host.js를 먼저 싣는다(app은 Claude판으로 바꾼 app.js 글).
  if(host){w.claude={use:async n=>n==='sample'?(host.sample||null):n==='downloads'?(host.downloads||null):null};w.eval(fs.readFileSync(path.join(dir,'claude-host.js'),'utf8'))}

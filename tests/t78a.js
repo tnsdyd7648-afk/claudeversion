@@ -80,7 +80,7 @@ const fire=(w,el,type)=>el.dispatchEvent(new w.Event(type,{bubbles:true}));
  const ans=`[회원 욕구]\n복약 후 졸림을 줄이고 싶어 함. (근거 ${medNo})\n가명A는 운동을 좋아함.\n[목표 1 장기목표]\n스스로 약을 복용한다. (근거 ${medNo})\n[목표 1 단기목표]\n복약 점검에 꾸준히 참여한다. (근거 ${medNo})\n[강점]\n복약 관리에 협조적임 (근거 ${medNo})\n협조적임 (근거 999)`;
  const r=S.applyAnswer('plan',ans);
  ok(r.filled===4,'답에서 4칸 채움');
- ok(S.getVal('memberNeed')==='복약 후 졸림을 줄이고 싶어 함. 김철수는 운동을 좋아함.','AI 글은 근거 표시만 떼고 그대로, 가명은 원래 이름으로');
+ ok(S.getVal('memberNeed')==='복약 후 졸림을 줄이고 싶어 함.\n김철수는 운동을 좋아함.','AI 글은 근거 표시만 떼고 그대로, 가명은 원래 이름으로');
  const info=S.sentenceInfo('memberNeed');
  ok(info[0].dates.includes('2026-05-07')&&!info[0].none,'근거 번호 → 일지 날짜');
  ok(info[1].none,'근거 없는 문장은 근거 없음 표시');

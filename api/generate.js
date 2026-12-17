@@ -88,6 +88,8 @@ module.exports=async function(req,res){
  const system=typeof b?.system==='string'?b.system:'';
  const prompt=typeof b?.prompt==='string'?b.prompt:'';
  const maxTokens=Number(b?.maxTokens);
+ // v3.28.1: 첫 화면(일지 중심)은 ‘[칸 이름]’ 줄 형식으로 답을 받는다. format:'text'이면 JSON 형식 강제를 빼고 보낸다(양식 화면은 그대로 JSON).
+ const plainText=b?.format==='text';
  if(system.length<10||system.length>4000||prompt.length<10||prompt.length>600000||!Number.isInteger(maxTokens)||maxTokens<100||maxTokens>MAX_OUT)
   return send(res,400,{error:{message:'AI 요청 자료의 길이 또는 형식이 올바르지 않습니다.',code:'BAD_INPUT'}});
  const configuredModel=(process.env.GEMINI_MODEL||DEFAULT_MODEL).trim();
@@ -106,7 +108,7 @@ module.exports=async function(req,res){
    body:JSON.stringify({
     systemInstruction:{parts:[{text:system}]},
     contents:[{role:'user',parts:[{text:prompt}]}],
-    generationConfig:{...(keepsTemperature(m)?{temperature:0.15}:{}),maxOutputTokens:maxTokens,responseMimeType:'application/json',...(useThink&&thinksByLevel(m)?{thinkingConfig:{thinkingLevel:think}}:{})}
+    generationConfig:{...(keepsTemperature(m)?{temperature:0.15}:{}),maxOutputTokens:maxTokens,...(plainText?{}:{responseMimeType:'application/json'}),...(useThink&&thinksByLevel(m)?{thinkingConfig:{thinkingLevel:think}}:{})}
    })
   });
   let up=await call(model);

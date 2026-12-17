@@ -6,7 +6,7 @@
 (function(){
 const OLD_KEY='sehuim_rehab_offline_v1';
 const SHEET_KEY='rehab_logsheet_v1';
-const RELEASE='3.26.2';
+const RELEASE='3.30.0';
 
 // 이전 화면(app.js NEED_AREAS)과 같은 12개 영역. 거주환경의 '시설·방에'는 일지마다 나와 뺐다.
 const AREAS=[
@@ -68,7 +68,7 @@ function kindOf(list,topic){
 // 한 일: 일지에서 실제로 한 일을 적은 첫 문장(따옴표 말은 뺌). 없으면 상담주제.
 function shortAct(topic,list){const strip=x=>clean(String(x||'').replace(/["“][^"”\n]*["”]\s*(?:라고|이라고)?\s*(?:말함|말했음|호소함|함)?\.?/g,''));
  const pick=list.map(strip).find(x=>x.length>4&&(RE_DO.test(x)||RE_JOIN.test(x)||RE_REFUSE.test(x)||RE_ADVISE.test(x)))||'';
- const t=clean(topic);const s=pick||(t?'':strip(list[0]||''));const out=s||t;return out.length>80?out.slice(0,78)+'…':out}
+ const t=clean(topic);const s=pick||(t?'':strip(list[0]||''));return s||t} // v3.28.1: 80자에서 자르던 것을 없앰(잘린 문장이 평가서 세부활동에 그대로 들어갔음)
 
 // 상담일지 한 건 → 추천 줄 목록(최대 3줄).
 function recommend(n){
@@ -108,8 +108,10 @@ function readOld(){
 }
 function emptySheet(){return{version:1,members:{}}}
 function readSheet(){const raw=store.read(SHEET_KEY);if(!raw)return emptySheet();try{const o=JSON.parse(raw);return o&&typeof o.members==='object'&&o.members?o:emptySheet()}catch{return emptySheet()}}
+// v3.28.1: 정리표 한 줄의 저장 한도를 넉넉히(전에는 한 일 200자·회원 말 400자에서 잘렸음). 브라우저 저장 공간을 지키려는 상한만 남김.
+const ACT_MAX=2000,VOICE_MAX=4000;
 const ROW_KEYS=['area','kind','act','voice','risk','sick'];
-function normRow(r){r=r||{};return{area:AREA_NAME[r.area]?r.area:'etc',kind:KIND_NAME[r.kind]?r.kind:'other',act:String(r.act??'').slice(0,200),voice:String(r.voice??'').slice(0,400),risk:r.risk===true,sick:r.sick===true}}
+function normRow(r){r=r||{};return{area:AREA_NAME[r.area]?r.area:'etc',kind:KIND_NAME[r.kind]?r.kind:'other',act:String(r.act??'').slice(0,ACT_MAX),voice:String(r.voice??'').slice(0,VOICE_MAX),risk:r.risk===true,sick:r.sick===true}}
 
 // ---------- 집계 ----------
 function inPeriod(d,s,e){return isDate(d)&&(!s||d>=s)&&(!e||d<=e)}
@@ -163,8 +165,8 @@ function noteCard(ent,idx){
   <div class="lf-row${r.risk?' risk':''}" data-row="${j}">
    <label class="lf-f lf-area">영역<select data-f="area">${optionList([...AREAS,ETC],r.area)}</select></label>
    <label class="lf-f lf-kind">구분<select data-f="kind">${optionList(KINDS,r.kind)}</select></label>
-   <label class="lf-f lf-act">한 일<input data-f="act" value="${esc(r.act)}" maxlength="200"></label>
-   <label class="lf-f lf-voice">회원 말<input data-f="voice" value="${esc(r.voice)}" maxlength="400" placeholder="일지에 따옴표로 적힌 말만"></label>
+   <label class="lf-f lf-act">한 일<input data-f="act" value="${esc(r.act)}" maxlength="${ACT_MAX}"></label>
+   <label class="lf-f lf-voice">회원 말<input data-f="voice" value="${esc(r.voice)}" maxlength="${VOICE_MAX}" placeholder="일지에 따옴표로 적힌 말만"></label>
    <div class="lf-flags">
     ${goalChip(r.area)}
     <label class="lf-check"><input type="checkbox" data-f="sick"${r.sick?' checked':''}> 건강 사유</label>

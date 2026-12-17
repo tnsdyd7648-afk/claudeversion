@@ -28,6 +28,8 @@
  const ATTITUDES=['적극적','소극적','무관심','무단결석'],LEVELS=['상','중','하'];
  const MAX_HISTORY=20,MAX_HISTORY_TEXT=16000;
  // AI·규칙 초안이 쓰는 칸. 담당자 칸(인적사항·작성일·작성자)과 주치의 회신 칸은 절대 덮어쓰지 않는다.
+ // v3.28.1: 칸 글자 수 한도를 넉넉히(전에는 일반 칸 1,800자, 종합 의견 6,500자, 영역별 칸 2,700자에서 AI 초안과 저장 내용을 잘랐음).
+ const TEXT_MAX=20000;
  const AUTO_KEYS=['admissionDuration','attitude','programs','opinion','medMorning','medEvening','medOther'];
  const STAFF_KEYS=['recipient','name','sexAge','diagnosis','admission','writtenAt','author'];
  const DOCTOR_KEYS=['doctorReplyDate','doctorReplyName','doctorReply'];
@@ -44,11 +46,11 @@
  }
  function normalize(raw){
   const out=empty(),src=raw&&typeof raw==='object'&&!Array.isArray(raw)?raw:{};
-  for(const k of Object.keys(out))if(typeof out[k]==='string')out[k]=str(src[k]).slice(0,k==='opinion'||k==='doctorReply'?6500:1800);
+  for(const k of Object.keys(out))if(typeof out[k]==='string')out[k]=str(src[k]).slice(0,TEXT_MAX);
   for(const k of ['admission','writtenAt','doctorReplyDate'])if(!isDate(out[k]))out[k]='';
   if(!ATTITUDES.includes(out.attitude))out.attitude='';
   for(const [k] of GRADES)out.grades[k]=LEVELS.includes(src.grades?.[k])?src.grades[k]:'';
-  for(const [k] of ROWS)for(const f of ['status','intervention'])out.sections[k][f]=str(src.sections?.[k]?.[f]).slice(0,2700);
+  for(const [k] of ROWS)for(const f of ['status','intervention'])out.sections[k][f]=str(src.sections?.[k]?.[f]).slice(0,TEXT_MAX);
   return out;
  }
  const idOk=v=>/^[-_a-zA-Z0-9]{1,100}$/.test(str(v));
@@ -65,10 +67,10 @@
  // 초안을 넣을 때: 초안 칸만 바꾸고 담당자 칸·주치의 회신 칸은 그대로 둔다.
  function applyDraft(old,draft){
   const d=normalize(old),r=draft&&typeof draft==='object'&&!Array.isArray(draft)?draft:{};
-  for(const k of AUTO_KEYS)d[k]=typeof r[k]==='string'?r[k].slice(0,k==='opinion'?6500:1800):'';
+  for(const k of AUTO_KEYS)d[k]=typeof r[k]==='string'?r[k].slice(0,TEXT_MAX):'';
   if(!ATTITUDES.includes(d.attitude))d.attitude='';
   for(const [k] of GRADES)d.grades[k]=LEVELS.includes(r.grades?.[k])?r.grades[k]:'';
-  for(const [k] of ROWS)for(const f of ['status','intervention']){const v=r.sections?.[k]?.[f];d.sections[k][f]=typeof v==='string'?v.slice(0,2700):''}
+  for(const [k] of ROWS)for(const f of ['status','intervention']){const v=r.sections?.[k]?.[f];d.sections[k][f]=typeof v==='string'?v.slice(0,TEXT_MAX):''}
   return d;
  }
  // 과거 주치의편지에서 뽑는 것은 문체·구성 규칙뿐이다(원문은 AI로 보내지 않음).
@@ -99,7 +101,7 @@
   const parts=path.split('.');let node=m.doctorLetter;
   for(let i=0;i<parts.length-1;i++){if(!node||!Object.prototype.hasOwnProperty.call(node,parts[i]))return false;node=node[parts[i]]}
   const key=parts[parts.length-1];if(!node||!Object.prototype.hasOwnProperty.call(node,key)||typeof node[key]!=='string')return false;
-  node[key]=str(value).slice(0,key==='opinion'||key==='doctorReply'?6500:2700);return true;
+  node[key]=str(value).slice(0,TEXT_MAX);return true;
  }
  // ---------- 화면 ----------
  const field=(path,value,kind='text',ph='')=>kind==='area'?`<textarea data-doctor-field="${esc(path)}" placeholder="${esc(ph)}" aria-label="${esc(ph||path)}">${esc(value)}</textarea>`

@@ -7,6 +7,7 @@
 (function(){
 const L=()=>window.LogFirst;
 const MAX_GOALS=3;
+const ARCHIVE_KEEP=5; // v3.28.1: 양식 화면과 같이 이전 판 5개까지 보관(전에는 넣을 때마다 1판으로 바꿔 그 전 판이 지워졌음)
 const PER=[{id:'month',name:'월',word:'월'},{id:'week',name:'주',word:'주'},{id:'period',name:'기간 전체',word:'기간 중'}];
 const PER_WORD=Object.fromEntries(PER.map(p=>[p.id,p.word]));
 const PSYCHO_LABELS=['1차적 지지집단과의 욕구 & 문제','사회적 환경과 관련된 욕구 & 문제','교육적 욕구 & 문제','직업적 욕구 & 문제','주거의 욕구 & 문제','경제적 욕구 & 문제','신체 건강상의 욕구 & 문제','기타 심리사회적 욕구 & 문제'];
@@ -142,6 +143,12 @@ function allowedNumbers(goalIdx){const g=goals()[goalIdx];if(!g)return null;cons
  return set}
 function numberProblem(key,s){const m=/^e(\d)\./.exec(key);if(!m)return [];const allow=allowedNumbers(+m[1]);if(!allow)return [];
  const nums=(s.replace(/\d{4}-\d{2}-\d{2}/g,'').match(/\d+(?:\.\d+)?/g)||[]).map(Number);return nums.filter(n=>!allow.has(n))}
+// v3.30.0: 판정 실적 대조 — 평가서 문장에 쓴 판정 말(달성함·부분 달성)이 프로그램이 정리표 횟수로 낸 판정보다 좋으면 표시만 한다(글은 바꾸지 않음).
+const VERDICT_RANK={done:3,partial:2,miss:1,check:0};
+function verdictProblem(key){const m=/^e(\d)\.(analysis|achMember|achStaff)$/.exec(key);if(!m)return '';const g=goals()[+m[1]];if(!g)return '';
+ const t=String(getVal(key)||'');const said=/달성하지\s*못|미달성/.test(t)?'miss':/부분\s*달성/.test(t)?'partial':/(?<!미)달성(?:함|했|하였|됨|되었)/.test(t)?'done':'';if(!said||said==='miss')return '';
+ const v=finalVerdict(g);if(VERDICT_RANK[said]<=VERDICT_RANK[v])return '';const c=evaluate(g);
+ return v==='check'?`문장은 ‘${VERDICT_TEXT[said]}’인데 정리표에 셀 수 있는 실적 기록이 없어 판정은 ‘기록 확인 필요’임`:`문장은 ‘${VERDICT_TEXT[said]}’인데 정리표 실적은 목표 ${c.expected}회 중 ${c.perf}회라 판정은 ‘${VERDICT_TEXT[v]}’임`}
 function shortProblem(key){const m=/^g(\d)\.short$/.exec(key);if(!m)return false;const g=goals()[+m[1]];return g&&clean(g.short)&&!shortHasMeasure(g)}
 
 // ---------- 요청문 ----------
@@ -187,21 +194,31 @@ function masked(kind){const m=L().cur();const P=window.PiiCore;const b=buildProm
  const prompt=P.mask(b.prompt,m?.label||'');return{...b,prompt,left:P.leftovers(prompt)}}
 
 // ---------- 답 읽기 ----------
+// v3.28.1: 칸 이름을 너그럽게 읽는다(**[강점]**, [목표 1 장기 목표:], ### 강점, 강점: 등). 전에는 굵게 쓴 칸 이름을 못 알아봐 앞 칸에 섞이고,
+// 끝에 쌍점이 붙으면 칸이 통째로 빠졌다. 칸 이름이 아닌 대괄호 줄 뒤의 내용은 넣지 않고 몇 줄인지 알린다. 줄바꿈은 그대로 둔다.
+const labelKey=t=>String(t||'').replace(/[*_`#\[\]【】「」<>]/g,'').replace(/[:：]\s*$/,'').replace(/\s+/g,'');
+function headOf(line,byLabel){
+ const bare=line.replace(/^[*_`\s]+|[*_`\s]+$/g,'');
+ const br=/^#{0,6}\s*[\[【]\s*(.+?)\s*[\]】]\s*[:：]?$/.exec(bare);if(br)return{f:byLabel.get(labelKey(br[1]))||null,bracket:true};
+ const hs=/^#{1,6}\s*(.+?)\s*$/.exec(bare);if(hs){const f=byLabel.get(labelKey(hs[1]));return f?{f}:{f:null,bracket:true}}
+ const co=/^(.{2,30}?)\s*[:：]\s*(.*)$/.exec(bare);if(co){const f=byLabel.get(labelKey(co[1]));if(f)return{f,rest:co[2]}}
+ const plain=byLabel.get(labelKey(bare));if(plain&&bare.length<=30)return{f:plain};
+ return null}
 function parseAnswer(text,fields){
- const byLabel=new Map(fields.map(f=>[f.label.replace(/\s+/g,''),f]));
- const out={};let cur=null;
+ const byLabel=new Map(fields.map(f=>[labelKey(f.label),f]));
+ const out={};let cur=null,skipped=0;
  for(const raw of String(text||'').replace(/```[a-z]*\n?|```/g,'').split('\n')){
   const line=raw.trim();if(!line)continue;
-  const h=/^\[(.+?)\]\s*$/.exec(line)||/^#+\s*\[?(.+?)\]?\s*$/.exec(line);
-  if(h){const f=byLabel.get(h[1].replace(/\s+/g,''));cur=f||null;if(f)out[f.key]=out[f.key]||[];continue}
-  if(!cur)continue;
-  out[cur.key].push(line.replace(/^[-•·*]\s*|^\d+[.)]\s+/,''));
+  const h=headOf(line,byLabel);
+  if(h){cur=h.f||null;if(cur){out[cur.key]=out[cur.key]||[];if(clean(h.rest))out[cur.key].push(h.rest.trim())}continue}
+  if(!cur){skipped++;continue}
+  out[cur.key].push(line.replace(/^[-•·*]\s+|^\d+[.)]\s+/,''));
  }
  const facts_=facts();const dateOf=new Map(facts_.map(f=>[f.no,f.date]));
  const res={};
  for(const [key,lines] of Object.entries(out)){
-  const sents=[],refs={};
-  for(const l of lines){
+  const rows=[],refs={};
+  for(const l of lines){const sents=[];
    // 한 줄에 문장이 여럿이면 문장마다 근거를 따로 읽는다.
    for(const part of l.split(/(?<=\))\s+(?=\S)|(?<=[.!?])\s+(?=[^(])/)){
     const mm=/\s*\(\s*근거\s*[:：]?\s*([#\d,\s~\-–]+)\)\s*\.?$/.exec(part);
@@ -212,27 +229,30 @@ function parseAnswer(text,fields){
     const dates=[...new Set(nos.map(n=>dateOf.get(n)).filter(Boolean))].sort();
     sents.push(s);if(dates.length)refs[s]=dates;
    }
+   if(sents.length)rows.push(sents.join(' '));
   }
-  res[key]={text:sents.join(fieldLines(key,fields)?'\n':' '),refs};
+  res[key]={text:rows.join('\n'),refs};
  }
+ if(skipped)Object.defineProperty(res,'_skipped',{value:skipped,enumerable:false});
  return res;
 }
 function fieldLines(key,fields){return !!fields.find(f=>f.key===key)?.lines}
 function parseNos(t){const out=[];for(const p of String(t).replace(/#/g,'').split(/[,\s]+/).filter(Boolean)){const r=/^(\d+)[~\-–](\d+)$/.exec(p);if(r){for(let i=+r[1];i<=+r[2]&&i-+r[1]<50;i++)out.push(i)}else if(/^\d+$/.test(p))out.push(+p)}return out}
+function answerNotice(r,truncated){return `${r.filled}칸을 채웠습니다.${truncated?' 답이 길이 한도에서 잘렸습니다 — 뒤쪽 칸을 확인하세요.':''}${r.missing.length?` 답에 없던 칸: ${r.missing.join(', ')}`:''}${r.skipped?` 칸 이름 밖에 있던 줄 ${r.skipped}개는 넣지 않았습니다.`:''}`}
 function applyAnswer(kind,text){
  const P=window.PiiCore;const plain=P?P.unmask(text):text;
  const fields=kind==='eval'?evalFields():kind==='both'?[...planFields(),...evalFields()]:planFields();
  const parsed=parseAnswer(plain,fields);let n=0;
  for(const [key,v] of Object.entries(parsed)){if(!clean(v.text))continue;setVal(key,v.text);refsMap()[key]=v.refs;okMap()[key]=[];n++}
- save();return{filled:n,total:fields.length,missing:fields.filter(f=>!parsed[f.key]||!clean(parsed[f.key].text)).map(f=>f.label)};
+ save();return{filled:n,total:fields.length,skipped:parsed._skipped||0,missing:fields.filter(f=>!parsed[f.key]||!clean(parsed[f.key].text)).map(f=>f.label)};
 }
 
 // ---------- Gemini ----------
 async function gemini(sys,prompt){
- const r=await fetch('/api/generate',{method:'POST',headers:{'content-type':'application/json','x-requested-with':'rehab-app'},credentials:'same-origin',cache:'no-store',body:JSON.stringify({system:sys,prompt,maxTokens:16000})});
+ const r=await fetch('/api/generate',{method:'POST',headers:{'content-type':'application/json','x-requested-with':'rehab-app'},credentials:'same-origin',cache:'no-store',body:JSON.stringify({system:sys,prompt,maxTokens:65536,format:'text'})});
  const d=await r.json().catch(()=>({}));
  if(!r.ok){const e=new Error(d?.error?.message||d?.error||'Gemini 요청이 실패했습니다.');e.code=d?.error?.code||'';throw e}
- return String(d.text||'');
+ return{text:String(d.text||''),truncated:d.truncated===true};
 }
 async function geminiAuth(code){const r=await fetch('/api/auth',{method:'POST',headers:{'content-type':'application/json','x-requested-with':'rehab-app'},credentials:'same-origin',cache:'no-store',body:JSON.stringify({code})});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d?.error||'접속 코드를 확인하세요.');return true}
 
@@ -301,7 +321,7 @@ function fieldBlock(f){
 function render5(){
  const gs=goals();const fields=planFields();const x=ms();x.plan=x.plan||{};
  const voices=facts().filter(f=>f.voice&&!f.risk);
- if(!clean(x.plan.memberVoice)&&voices.length){x.plan.memberVoice=voices.slice(0,3).map(f=>`“${clean(f.voice)}”`).join('\n');save()}
+ if(!clean(x.plan.memberVoice)&&voices.length){x.plan.memberVoice=voices.map(f=>`“${clean(f.voice)}”`).join('\n');save()}
  const top=fields.filter(f=>f.goal==null&&f.key!=='opinion'),opn=fields.filter(f=>f.key==='opinion');
  const goalHtml=gs.map((g,i)=>`<section class="lf-panel"><h3>목표 ${i+1} · ${esc(L().AREA_NAME[g.area])}</h3>${fields.filter(f=>f.goal===i).map(fieldBlock).join('')}<p class="lf-target">성과목표(단기목표 기준을 그대로 씀): <b>${esc(targetOf(g)||'④에서 횟수를 정하세요')}</b></p></section>`).join('');
  view().innerHTML=`<section class="lf-panel"><h2>⑤ 계획서</h2>
@@ -350,13 +370,14 @@ function issues(){
  if(un)out.push({step:3,text:`정리표에서 확정하지 않은 일지 ${un}건`});
  const risk=f.filter(x=>x.risk);if(risk.length)out.push({step:3,text:`위험 확인 줄 ${risk.length}개 (${[...new Set(risk.map(x=>x.date))].join(', ')}): 위기 대응 기록이 있는지 확인하세요`,warn:true});
  const gs=goals();if(!gs.length)out.push({step:4,text:'목표를 고르지 않음'});
- gs.forEach((g,i)=>{if(!g.n)out.push({step:4,text:`목표 ${i+1}: 측정 기준 횟수 없음`});if(clean(g.short)&&!shortHasMeasure(g))out.push({step:5,text:`목표 ${i+1}: 단기목표에 기준 숫자 없음`});if(finalVerdict(g)==='check')out.push({step:6,text:`목표 ${i+1}: 기록 확인 필요`})});
+ gs.forEach((g,i)=>{if(!g.n)out.push({step:4,text:`목표 ${i+1}: 측정 기준 횟수 없음`});if(clean(g.short)&&!shortHasMeasure(g))out.push({step:5,text:`목표 ${i+1}: 단기목표에 기준 숫자 없음`});if(finalVerdict(g)==='check')out.push({step:6,text:`목표 ${i+1}: 기록 확인 필요`});{const vp=verdictProblem(`e${i}.analysis`)||verdictProblem(`e${i}.achMember`)||verdictProblem(`e${i}.achStaff`);if(vp)out.push({step:6,text:`목표 ${i+1}: ${vp}`,warn:true})}});
  let none=0,nums=0,empty=0;
  for(const fl of [...planFields(),...evalFields()]){const info=sentenceInfo(fl.key);if(!info.length)empty++;none+=info.filter(x=>x.none).length;nums+=info.filter(x=>x.nums.length).length}
  for(const c of conflicts())out.push({step:3,text:`일지끼리 맞지 않아 보임 — ${c.text}`,warn:true});
  if(none)out.push({step:5,text:`근거 없음 문장 ${none}개`});
  if(nums)out.push({step:6,text:`숫자 다름 문장 ${nums}개`});
  if(empty)out.push({step:5,text:`비어 있는 칸 ${empty}개`});
+ {const p=ms()?.plan||{};for(const [k,lab] of [['strength','강점'],['weakness','약점']]){const n=swLines(p[k]).length;if(n>3)out.push({step:5,text:`${lab} ${n}개 — 양식에는 3칸까지만 들어가므로 4번째부터는 넣지 않습니다. 3개로 줄이거나 합쳐 주세요.`,warn:true})}}
  return out;
 }
 function render7(){
@@ -399,6 +420,7 @@ function mustCheck(){
   if(!info.length&&!/^psycho/.test(fl.key)){out.push({kind:'empty',key:fl.key,label:fl.label});continue}
   info.forEach((x,j)=>{if(x.none)out.push({kind:'none',key:fl.key,label:fl.label,s:x.s,j});else if(x.nums.length)out.push({kind:'nums',key:fl.key,label:fl.label,s:x.s,j,nums:x.nums})});
   if(shortProblem(fl.key))out.push({kind:'short',key:fl.key,label:fl.label,s:getVal(fl.key)});
+  {const vp=verdictProblem(fl.key);if(vp)out.push({kind:'verdict',key:fl.key,label:fl.label,text:vp})}
  }
  const risk=facts().filter(x=>x.risk);if(risk.length)out.unshift({kind:'risk',text:`위험 기록 ${risk.length}건 (${[...new Set(risk.map(x=>x.date))].join(', ')}) — 위기 대응 기록이 있는지 확인하세요.`});
  for(const c of conflicts())out.push({kind:'conflict',text:`일지끼리 맞지 않아 보임 — ${c.text}`});
@@ -425,6 +447,7 @@ function renderQuick(){
   const items=list.map(it=>{
    if(it.kind==='risk'||it.kind==='conflict')return `<li class="lf-ck warn"><span>${esc(it.text)}</span></li>`;
    if(it.kind==='empty')return `<li class="lf-ck"><b>${esc(it.label)}</b> 칸이 비어 있습니다. <button class="lf-link" data-sact="goto-field" data-key="${esc(it.key)}">직접 쓰기</button></li>`;
+   if(it.kind==='verdict')return `<li class="lf-ck warn"><b>${esc(it.label)}</b>: ${esc(it.text)} — 실적 기록과 대조하세요. <button class="lf-link" data-sact="goto-field" data-key="${esc(it.key)}">고치기</button></li>`;
    if(it.kind==='short')return `<li class="lf-ck"><b>${esc(it.label)}</b>에 측정 횟수가 없습니다: “${esc(it.s)}” <button class="lf-link" data-sact="goto-field" data-key="${esc(it.key)}">고치기</button></li>`;
    const why=it.kind==='none'?'일지에서 근거를 찾지 못한 문장':`일지 횟수와 다른 숫자(${esc(it.nums.join(', '))})`;
    return `<li class="lf-ck"><span class="lf-ck-why">${why}</span><b>${esc(it.label)}</b> “${esc(it.s)}”
@@ -447,24 +470,28 @@ function printHtml(step){const m=L().cur();if(!m)return '';const [s,e]=L().perio
  return `<h1>${step===6?'재활평가서':'재활계획서'} 검토용 초안</h1><p>회원: ${esc(m.label)} · 기간: ${esc(s)} ~ ${esc(e)} · 작성일: ${esc(L().today())}</p><p>정식 양식 인쇄는 이전 화면에서 합니다.</p><table class="lf-table"><tr><th>번호</th><th>영역</th><th>성과목표</th><th>결과</th></tr>${goalsT}</table>${body}`}
 
 // ---------- 보내기(양식에 넣기) ----------
-function planForOld(prev){const x=ms();const p=x.plan||{};const gs=goals();
- const lines=k=>splitSentences(p[k]||'').slice(0,3);const pad=(a,n)=>{const o=a.slice(0,n);while(o.length<n)o.push('');return o};
- const psycho=PSYCHO_LABELS.map((_,i)=>p['psycho'+i]||'');
- const f=facts();const basisDates=[...new Set(f.filter(r=>gs.some(g=>g.area===r.area)).map(r=>r.date))].slice(0,10);
- const oldGoals=(prev?.goals||[]);
- return{...(prev||{}),memberVoice:p.memberVoice||'',memberNeed:p.memberNeed||'',familyVoice:p.familyVoice||'',familyNeed:p.familyNeed||'',managerNeed:p.managerNeed||'',managerBasis:basisDates.length?`근거 상담기록: ${basisDates.join(', ')}`:(prev?.managerBasis||''),
-  psycho,strength:pad(lines('strength'),3),weakness:pad(lines('weakness'),3),opinion:p.opinion||'',
-  goals:gs.map(g=>{const o=oldGoals.find(z=>z.id===g.id)||{};return{...o,id:g.id,long:g.long,short:g.short,plan:g.plan,activity:g.activity,target:targetOf(g),src:'log-first'}}),
-  needSrc:{...(prev?.needSrc||{}),member:'manual',family:'manual'}};
+// v3.28.1: 첫 화면에서 비어 있는 칸은 양식의 기존 내용을 지우지 않는다. 강점·약점은 줄 단위로 넣고, 3칸을 넘으면 최종 검토에서 알린다.
+function swLines(t){return String(t||'').split(/\n+/).map(x=>x.replace(/^[-•·▪∎]\s*/,'').trim()).filter(Boolean)}
+function planForOld(prev){const x=ms();const p=x.plan||{};const gs=goals();const P=prev||{};
+ const keep=(v,old)=>clean(v)?v:(old||'');
+ const pad=(a,old,n)=>{const o=a.slice(0,n);while(o.length<n)o.push('');return a.length?o:(Array.isArray(old)&&old.length?old:o)};
+ const oldPsy=Array.isArray(P.psycho)?P.psycho:[];
+ const psycho=PSYCHO_LABELS.map((_,i)=>keep(p['psycho'+i],oldPsy[i]));
+ const f=facts();const basisDates=[...new Set(f.filter(r=>gs.some(g=>g.area===r.area)).map(r=>r.date))].sort();
+ const oldGoals=(P.goals||[]);
+ return{...P,memberVoice:keep(p.memberVoice,P.memberVoice),memberNeed:keep(p.memberNeed,P.memberNeed),familyVoice:keep(p.familyVoice,P.familyVoice),familyNeed:keep(p.familyNeed,P.familyNeed),managerNeed:keep(p.managerNeed,P.managerNeed),managerBasis:basisDates.length?`근거 상담기록: ${basisDates.join(', ')}`:(P.managerBasis||''),
+  psycho,strength:pad(swLines(p.strength),P.strength,3),weakness:pad(swLines(p.weakness),P.weakness,3),opinion:keep(p.opinion,P.opinion),
+  goals:gs.map(g=>{const o=oldGoals.find(z=>z.id===g.id)||{};return{...o,id:g.id,long:keep(g.long,o.long),short:keep(g.short,o.short),plan:keep(g.plan,o.plan),activity:keep(g.activity,o.activity),target:targetOf(g)||o.target||'',src:'log-first'}}),
+  needSrc:{...(P.needSrc||{}),member:'manual',family:'manual'}};
 }
 function evalForOld(prev){const x=ms();x.eval=x.eval||{goals:{}};
- return{...(prev||{}),keepGoals:true,overall:x.eval.overall||'',opinion:x.eval.opinion||'',
-  goals:goals().map(g=>{const ev=evalOf(g);const c=evaluate(g);return{goalId:g.id,basis:g.short,short:g.short,activity:[...new Set(c.rows.filter(isPerf).map(r=>`${r.date.slice(5)} ${clean(r.act)}`))].slice(0,12).join('\n'),indicator:targetOf(g),before:beforeText(g),after:afterText(g),result:resultText(g),analysis:ev.analysis,achMember:ev.achMember||'해당사항 없음',achStaff:ev.achStaff||'해당사항 없음',blockMember:ev.blockMember||'해당사항 없음',blockStaff:ev.blockStaff||'해당사항 없음'}})};
+ return{...(prev||{}),keepGoals:true,overall:clean(x.eval.overall)?x.eval.overall:(prev?.overall||''),opinion:clean(x.eval.opinion)?x.eval.opinion:(prev?.opinion||''),
+  goals:goals().map(g=>{const ev=evalOf(g);const c=evaluate(g);return{goalId:g.id,basis:g.short,short:g.short,activity:[...new Set(c.rows.filter(isPerf).map(r=>`${r.date.slice(5)} ${clean(r.act)}`))].join('\n'),indicator:targetOf(g),before:beforeText(g),after:afterText(g),result:resultText(g),analysis:ev.analysis,achMember:ev.achMember||'',achStaff:ev.achStaff||'',blockMember:ev.blockMember||'',blockStaff:ev.blockStaff||''}})}; // v3.28.1: 빈 요인 칸에 ‘해당사항 없음’을 넣지 않음(빈 칸은 최종 검토에서 알림)
 }
 function applyToMember(mo,which){
  const now=new Date().toISOString();const [s,e]=L().periodOf(L().cur());const fin=mo.finalizedDocs||{};const done=[];
- if((which==='both'||which==='plan')&&!fin.plan){if(mo.plan)mo.planArchive=[{savedAt:now,plan:mo.plan}];mo.plan=planForOld(mo.plan);done.push('계획서')}
- if((which==='both'||which==='eval')&&!fin.evaluation){if(mo.evaluation)mo.evalArchive=[{savedAt:now,evaluation:mo.evaluation}];mo.evaluation=evalForOld(mo.evaluation);if(s)mo.periodStart=s;if(e)mo.periodEnd=e;done.push('평가서')}
+ if((which==='both'||which==='plan')&&!fin.plan){if(mo.plan)mo.planArchive=[{savedAt:now,plan:mo.plan},...(Array.isArray(mo.planArchive)?mo.planArchive:[])].slice(0,ARCHIVE_KEEP);mo.plan=planForOld(mo.plan);done.push('계획서')}
+ if((which==='both'||which==='eval')&&!fin.evaluation){if(mo.evaluation)mo.evalArchive=[{savedAt:now,evaluation:mo.evaluation},...(Array.isArray(mo.evalArchive)?mo.evalArchive:[])].slice(0,ARCHIVE_KEEP);mo.evaluation=evalForOld(mo.evaluation);if(s)mo.periodStart=s;if(e)mo.periodEnd=e;done.push('평가서')}
  return done;
 }
 async function send(to,which){
@@ -518,10 +545,10 @@ document.addEventListener('click',async ev=>{
  if(act==='claude-open'){const p=UI.pending[b.dataset.kind];if(!p)return;const text=p.system+'\n\n'+p.prompt;try{await navigator.clipboard.writeText(text);L().notice('보낼 글을 복사했습니다. Claude 창에 붙여 넣으세요.','ok')}catch{L().notice('복사하지 못했습니다. ‘보낼 글 보기’에서 직접 복사하세요.','warn')}
   const q=encodeURIComponent(text);window.open(q.length<=CLAUDE_Q_MAX?CLAUDE_URL+'?q='+q:CLAUDE_URL,'_blank','noopener');return}
  if(act==='answer-in'){const kind=b.dataset.kind;const t=document.querySelector(`[data-answer="${kind}"]`)?.value||'';if(!clean(t)){L().notice('답을 붙여 넣어 주세요.','warn');return}
-  const r=applyAnswer(kind,t);UI.pending[kind]=null;L().notice(`${r.filled}칸을 채웠습니다.${r.missing.length?` 답에 없던 칸: ${r.missing.join(', ')}`:''}`,r.missing.length?'warn':'ok');rerender();return}
+  const r=applyAnswer(kind,t);UI.pending[kind]=null;L().notice(answerNotice(r,false),r.missing.length||r.skipped?'warn':'ok');rerender();return}
  if(act==='gemini-send'){const kind=b.dataset.kind;const p=UI.pending[kind];if(!p)return;const code=document.querySelector(`[data-code="${kind}"]`)?.value||'';b.disabled=true;b.textContent='보내는 중…';
-  try{let t;try{t=await gemini(p.system,p.prompt)}catch(e){if(e.code==='AUTH_REQUIRED'&&code){await geminiAuth(code);t=await gemini(p.system,p.prompt)}else throw e}
-   const r=applyAnswer(kind,t);UI.pending[kind]=null;L().notice(`${r.filled}칸을 채웠습니다.${r.missing.length?` 답에 없던 칸: ${r.missing.join(', ')}`:''}`,r.missing.length?'warn':'ok');rerender()}
+  try{let g;try{g=await gemini(p.system,p.prompt)}catch(e){if(e.code==='AUTH_REQUIRED'&&code){await geminiAuth(code);g=await gemini(p.system,p.prompt)}else throw e}
+   const r=applyAnswer(kind,g.text);UI.pending[kind]=null;L().notice(answerNotice(r,g.truncated),r.missing.length||r.skipped||g.truncated?'warn':'ok');rerender()}
   catch(e){L().notice((e.code==='AUTH_REQUIRED'?'기관 접속 코드를 넣고 다시 누르세요. ':'')+(e.message||'Gemini 요청이 실패했습니다.'),'warn');b.disabled=false;b.textContent='Gemini로 보내기'}return}
  if(act==='send'){send(b.dataset.to,b.dataset.which);return}
 });
